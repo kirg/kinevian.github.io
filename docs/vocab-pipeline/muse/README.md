@@ -50,6 +50,9 @@ This writes `batches/de/de-wl3-001.txt` and so on (plus `index.tsv`). `--content
 
 For each file: paste into a chat, save the reply as `drafts/de/<batch-id>.muse.jsonl`. **Tips:** one batch per message; start a fresh chat every 5–10 batches (long chats get sloppy); if a reply is cut off, send `Continue from the next word after "<last lemma>". Same format, only the remaining cards.`
 
+#### Agent mode (Muse writes the cards into a file)
+If your Muse app can create files and run code, use `--agent` instead of replying in chat: `python3 tools/make_batches.py lists/de.csv --lang de --size 0 --agent`. The message tells Muse to write all cards into one `.jsonl` file in chunks, keep a `progress.txt` so it can resume, run `validate.py` on its own output (upload `tools/validate.py` with the message) and fix the errors it reports. You then only need to collect the file (ask Muse to save it to your Drive, or download it and add it to `drafts/de/`). Ready-made for the German level-3 list: `muse/ready/04-cards-de-wl3-AGENT.txt` plus `muse/ready/validate.py`.
+
 #### Trying the whole list in one go
 Use `--size 0` (all words of a level in one message) or a big size such as `--size 60`. Muse may stop part-way: when it does, type `Continue from the next word after "<last lemma>". Same format, only the remaining cards.` in the same chat and repeat. Watch quality: if later cards get thinner (missing fields, repeated phrasing) or errors rise, go back to smaller messages. Always start a **new chat** for a new list, because an old chat still contains older rules.
 

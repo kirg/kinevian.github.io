@@ -32,6 +32,16 @@ PREFACE = ("This is a plain text-writing task. Do not use tools, apps, web searc
            "and add no commentary before or after the answer.\n\n")
 
 
+AGENT_TASK = """TASK FOR YOU AS AN AGENT. Create a file named `{fname}` (UTF-8, one JSON object per line, no code fences, no other text in the file) with one vocabulary card for every one of the {n} words listed at the bottom, following the rules below exactly. Where the rules below say "reply with a code block", write that content to the file instead.
+
+How to work:
+- Work in a loop: write about 10 cards at a time and append them to the file. Keep a second file `progress.txt` listing the lemmas you have finished, so you can resume if you are interrupted. Do not use the web and do not ask me questions; make sensible choices and keep going until all {n} words are done.
+- When all cards are written: if you can run Python 3, run `python3 validate.py {fname}` (the file validate.py is attached; run it exactly like that). Fix every line marked ERROR by rewriting only those cards in the file, then run it again, until it reports no errors (warnings may stay). If you cannot run Python or validate.py is missing, skip this step.
+- Your final chat reply must be short: how many cards were written, how many still have errors, and where the file(s) are. If you can save files to my Google Drive, also save a copy of `{fname}` there. Do NOT paste the cards into the chat.
+
+"""
+
+
 def core_prompt():
     """The rules text, taken from prompts/00-setup-card-writer.md (everything under the first ---)."""
     text = (HERE.parent / "prompts" / "00-setup-card-writer.md").read_text(encoding="utf-8")
@@ -59,6 +69,7 @@ def main():
     ap.add_argument("--size", type=int, default=10, help="words per message; 0 = the whole list (per level) in one message")
     ap.add_argument("--out", help="output folder (default batches/<lang>)")
     ap.add_argument("--standalone", action="store_true", help="put the full rules at the top of every message")
+    ap.add_argument("--agent", action="store_true", help="for an agent that can create files: it writes the cards to a file instead of replying in chat (implies --standalone)")
     ap.add_argument("--content", help="folder with merged cards; words already in it are skipped")
     ap.add_argument("--limit", type=int, help="only write this many messages (for a test run)")
     ap.add_argument("--wl", type=int, help="level for rows without a wl column")
@@ -112,6 +123,7 @@ def main():
     out = Path(a.out or f"batches/{a.lang}")
     out.mkdir(parents=True, exist_ok=True)
     levels = LEARNER if a.track == "learner" else NATIVE
+    a.standalone = a.standalone or a.agent
     rules = core_prompt() if a.standalone else ""
     by_wl = {}
     for r in rows:
@@ -137,10 +149,15 @@ def main():
             lines.append("Words (lemma | pos | optional sense hint):")
             for g in grp:
                 lines.append(f"{g['lemma']} | {g['pos']}" + (f" | {g['hint']}" if g["hint"] else ""))
-            lines += ["", "Write one card per word following the WordWise rules. Reply with only one ```jsonl code block, "
-                          "one card per line, in this order."]
+            if a.agent:
+                lines += ["", "Write one card per word, in this order, following the WordWise rules."]
+            else:
+                lines += ["", "Write one card per word following the WordWise rules. Reply with only one ```jsonl code block, "
+                              "one card per line, in this order."]
             body = "\n".join(lines) + "\n"
-            if a.standalone:
+            if a.agent:
+                body = AGENT_TASK.format(fname=f"wordwise-{bid}.jsonl", n=len(grp)) + rules + "\n\n---\n\nHere is the batch:\n\n" + body
+            elif a.standalone:
                 body = PREFACE + rules + "\n\n---\n\nHere is the batch:\n\n" + body
             (out / f"{bid}.txt").write_text(body, encoding="utf-8")
             index.append(f"{bid}\t{len(grp)}\t{grp[0]['lemma']}")
