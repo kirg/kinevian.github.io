@@ -1,0 +1,11 @@
+FIX PASS. This is a plain agent task: work in your workspace, do not use the web, do not ask me questions.
+
+I attached a NEW version of validate.py (two stricter checks). Your finished file is `wordwise-de-wl3-001.jsonl`. Keep that file unchanged and work on a copy named `wordwise-de-wl3-002.jsonl`.
+
+1. Run `python3 validate.py wordwise-de-wl3-002.jsonl`. It reports about 42 cards with ERROR lines.
+2. Fix ONLY the problems it reports, by rewriting only the faulty parts of those cards. Keep everything else exactly as it is.
+   - "cloze sentence copies an example sentence": write TWO NEW cloze sentences for that card (not the same as any example sentence, different situation and wording, kid level, in the card's language, each with exactly one gap ___ and the exact missing form as the answer).
+   - "masculine/neuter genitive needs -s/-es": set grammar.genitive_sg and cases.gen.sg correctly (masculine and neuter nouns take -s or -es: des Pokals, des Stadions, des Sieges; keep the article "des").
+3. Also make these two small corrections: set grammar.reflexive to true on the card for `melden` (the card teaches "sich melden"); and in English translations use US spelling (favorite, colorful), replacing "holiday camp" with "summer camp".
+4. Run validate.py again and repeat step 2 until it reports "0 with errors" (warnings may stay).
+5. Save a copy of `wordwise-de-wl3-002.jsonl` to my Google Drive. In chat reply only: how many cards you fixed and how many errors remain. Do not paste cards in the chat.

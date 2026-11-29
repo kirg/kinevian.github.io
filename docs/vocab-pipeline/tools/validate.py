@@ -33,6 +33,7 @@ DE_CASE_ART = {"m": {"nom": "der", "acc": "den", "dat": "dem", "gen": "des"},
                "n": {"nom": "das", "acc": "das", "dat": "dem", "gen": "des"},
                "pl": {"nom": "die", "acc": "die", "dat": "den", "gen": "der"}}
 SCHEMA = "wordwise.card/1"
+UK_SPELLING = re.compile(r"\b(colour\w*|favourite\w*|neighbour\w*|grey|centre\w*|[Mm]um|mummy|realise\w*|organise\w*)\b")
 SPELLING = "de"  # set from --spelling; "ch" accepts Swiss ss instead of ß
 SWISS_SS = re.compile(r"\b(?:[Gg]ross\w*|[Ss]trasse\w*|draussen|[Aa]usser\w*|heiss\w*|[Ww]eiss\w*|[Ff]uss\w*|Spass|Gruss|[Gg]rüss\w*|[Ss]chliess\w*)")
 CASES = ["nom", "acc", "dat", "gen"]
@@ -146,6 +147,11 @@ def check_card(c, seen):
                 if not xt.get(o):
                     e.append(q + f"missing translation '{o}'")
 
+    for s in senses:
+        for x in s.get("examples") or []:
+            m = UK_SPELLING.search(str((x.get("translations") or {}).get("en", "")))
+            if m:
+                w.append(f"English translation should use US spelling ('{m.group(0)}')")
     # grammar
     g = c["grammar"] if isinstance(c["grammar"], dict) else {}
     if lang == "de" and pos == "noun":
@@ -179,6 +185,11 @@ def check_card(c, seen):
                 want = plural if plural.endswith(("n", "s")) else plural + "n"
                 if bare(cases["dat"]["pl"]) != want:
                     w.append(f"de noun: dative plural is usually '{want}'")
+            gsg = g.get("genitive_sg")
+            if gsg and gen in ("m", "n") and not g.get("n_declension") and gsg == lemma:
+                e.append(f"de noun: masculine/neuter genitive needs -s/-es (des {lemma}s), not '{gsg}'")
+            if gsg and gen == "f" and gsg != lemma:
+                w.append(f"de noun: feminine genitive is unchanged ('{lemma}'), not '{gsg}'")
             if g.get("genitive_sg") and bare((cases.get("gen") or {}).get("sg")) not in ("", g["genitive_sg"]):
                 e.append("de noun: genitive_sg does not match cases.gen.sg")
     elif lang == "de" and pos == "verb":
@@ -246,7 +257,12 @@ def check_card(c, seen):
     cl = c["cloze"] or []
     if len(cl) != 2:
         e.append("cloze needs exactly 2")
+    ex_plain = {re.sub(r"\s+", " ", TARGET.sub(r"\1", str(x.get("text", "")))).strip().lower()
+                for s in senses for x in (s.get("examples") or [])}
     for x in cl:
+        filled = re.sub(r"\s+", " ", str(x.get("sentence", "")).replace("___", str(x.get("answer", "")))).strip().lower()
+        if filled in ex_plain:
+            e.append(f"cloze sentence copies an example sentence ('{str(x.get('sentence'))[:40]}…'): write a NEW sentence")
         if str(x.get("sentence", "")).count("___") != 1 or not x.get("answer"):
             e.append("cloze sentence needs exactly one ___ gap and an answer")
 
