@@ -63,6 +63,7 @@ def main():
     ap.add_argument("--limit", type=int, help="only write this many messages (for a test run)")
     ap.add_argument("--wl", type=int, help="level for rows without a wl column")
     ap.add_argument("--english", default="US", choices=["US", "UK"])
+    ap.add_argument("--german", default="DE", choices=["DE", "CH"], help="German spelling: DE = ß (Germany/Austria), CH = Swiss ss")
     a = ap.parse_args()
 
     done = set()
@@ -130,6 +131,8 @@ def main():
                      f"Theme: {theme}"]
             if a.lang == "en":
                 lines.append(f"English spelling: {a.english}")
+            if a.lang == "de":
+                lines.append(f"German spelling: {a.german}")
             lines.append("Words (lemma | pos | optional sense hint):")
             for g in grp:
                 lines.append(f"{g['lemma']} | {g['pos']}" + (f" | {g['hint']}" if g["hint"] else ""))

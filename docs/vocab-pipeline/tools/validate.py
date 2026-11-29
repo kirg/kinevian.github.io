@@ -33,6 +33,8 @@ DE_CASE_ART = {"m": {"nom": "der", "acc": "den", "dat": "dem", "gen": "des"},
                "n": {"nom": "das", "acc": "das", "dat": "dem", "gen": "des"},
                "pl": {"nom": "die", "acc": "die", "dat": "den", "gen": "der"}}
 SCHEMA = "wordwise.card/1"
+SPELLING = "de"  # set from --spelling; "ch" accepts Swiss ss instead of ß
+SWISS_SS = re.compile(r"\b(?:[Gg]ross\w*|[Ss]trasse\w*|draussen|[Aa]usser\w*|heiss\w*|[Ww]eiss\w*|[Ff]uss\w*|Spass|Gruss|[Gg]rüss\w*|[Ss]chliess\w*)")
 CASES = ["nom", "acc", "dat", "gen"]
 TARGET = re.compile(r"\[\[([^\[\]]+)\]\]")
 
@@ -79,6 +81,23 @@ def check_card(c, seen):
         e.append("German noun lemma must be capitalised")
     if re.match(r"^(der|die|das|le|la|les|l'|the|a|an)\s", str(lemma), re.I):
         e.append("lemma must not include the article")
+    for t in c["themes"] if isinstance(c["themes"], list) else []:
+        if not isinstance(t, str) or " " in t or t != t.lower():
+            w.append(f"theme '{t}' should be lower-case without spaces (use hyphens)")
+    if lang == "de" and SPELLING == "de":
+        def strings(x):
+            if isinstance(x, str):
+                yield x
+            elif isinstance(x, dict):
+                for k, v in x.items():
+                    if k not in ("ext", "translations"):
+                        yield from strings(v)
+            elif isinstance(x, list):
+                for v in x:
+                    yield from strings(v)
+        swiss = sorted({m for t in strings({k: v for k, v in c.items() if k != "ext"}) for m in SWISS_SS.findall(t)})
+        if swiss:
+            e.append("German spelling: use ß, not Swiss ss, in " + ", ".join(swiss[:6]) + " (run with --spelling ch if you want Swiss spelling)")
     if not str(c["ipa"]).startswith(("/", "[")):
         w.append("ipa should be in /slashes/")
 
@@ -114,8 +133,9 @@ def check_card(c, seen):
         for j, x in enumerate(ex, 1):
             q = p + f"example {j}: "
             text = x.get("text", "")
-            if len(TARGET.findall(text)) != 1:
-                e.append(q + "mark the target word with [[ ]] exactly once")
+            sep = lang == "de" and pos == "verb" and (c.get("grammar") or {}).get("separable_prefix")
+            if len(TARGET.findall(text)) not in ((1, 2) if sep else (1,)):
+                e.append(q + "mark the target word with [[ ]] exactly once" + (" (twice for a separable verb: verb + prefix)" if sep else ""))
             limit = 12 if wl <= 4 else 20
             if words(TARGET.sub(r"\1", text)) > limit:
                 w.append(q + f"longer than {limit} words")
@@ -203,7 +223,7 @@ def check_card(c, seen):
             e.append(f"bridge to '{b.get('lang')}' must be to {others}")
         if b.get("type") not in BRIDGE_TYPES:
             e.append(f"bridge type '{b.get('type')}' not allowed")
-        if b.get("type") in ("false_friend", "literal") and not b.get("note"):
+        if b.get("type") in ("false_friend", "literal", "shared_root") and not b.get("note"):
             e.append(f"{b.get('type')} bridge '{b.get('word')}' needs a note")
 
     # mnemonics
@@ -227,8 +247,8 @@ def check_card(c, seen):
     if len(cl) != 2:
         e.append("cloze needs exactly 2")
     for x in cl:
-        if "___" not in str(x.get("sentence", "")) or not x.get("answer"):
-            e.append("cloze sentence needs ___ and an answer")
+        if str(x.get("sentence", "")).count("___") != 1 or not x.get("answer"):
+            e.append("cloze sentence needs exactly one ___ gap and an answer")
 
     r = c.get("review")
     if r is not None and r.get("verdict") not in ("ok", "fixed", "reject"):
@@ -255,7 +275,10 @@ def main():
     ap.add_argument("--merge", metavar="DIR", help="merge valid cards into DIR/<lang>.jsonl")
     ap.add_argument("--fix-prompt", action="store_true", help="print a message to paste back to the model")
     ap.add_argument("--strict", action="store_true", help="treat warnings as errors")
+    ap.add_argument("--spelling", choices=["de", "ch"], default="de", help="German spelling: de = ß (Germany/Austria), ch = Swiss ss")
     a = ap.parse_args()
+    global SPELLING
+    SPELLING = a.spelling
 
     good, total, bad_lines = [], 0, []
     for f in a.files:

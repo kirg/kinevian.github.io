@@ -30,7 +30,7 @@ lemma         dictionary form; German nouns capitalised, WITHOUT article ("Apfel
 pos           noun | verb | adjective | adverb | preposition | conjunction | pronoun | interjection | phrase
 wl            integer 1–12 (use the batch level unless clearly wrong; then use your estimate and add a flag)
 cefr          "A1" … "C2" estimate
-themes        1–3 short theme tags in English, lower-case ("food", "feelings")
+themes        1–3 short theme tags in English, lower-case, ONE token each, hyphens instead of spaces ("food", "feelings", "everyday-life")
 syllables     array of syllables in the word's own spelling ("cu","ri","ous")
 ipa           IPA in slashes, standard accent (US English unless batch says UK; Standard German; Standard French)
 grammar       object, keys depend on language and pos (section 5)
@@ -40,24 +40,26 @@ senses        1–2 senses for WL ≤ 4, at most 3 otherwise; most common first;
   translations  {"<other lang>": "...", "<other lang>": "..."} for the two other languages (short, most common equivalent; give m/f forms for adjectives, article for nouns: "la pomme", "der Apfel")
   examples      exactly 3 for the first sense, 1–2 for others. Each: {"text": "...", "audience": "kid"|"adult", "translations": {two other langs}}
                 Put the target word (any inflected form) inside [[ ]] exactly once: "Ich esse einen [[Apfel]]."
+                Separable German verbs (anrufen, einladen): mark the verb form AND the separated prefix, so exactly twice: "Mama [[ruft]] Oma heute Abend [[an]]." (A separable verb in the participle or at the end of the clause is one word: "Er hat [[angerufen]]." = once.)
                 Example 1: everyday, kid level. Example 2: school or story context. Example 3: a question or sentence addressed to the learner ("you"/"du"/"tu").
                 Length: ≤ 12 words for WL ≤ 4, ≤ 20 words otherwise.
 etymology     {"kid": ≤ 2 short sentences, "adult": 1–3 sentences, "roots": [{"form","lang","meaning"}], "confidence": "high"|"medium"|"low"}
               Only well-established history. NEVER invent or use folk etymology. If unsure: confidence "low", keep "kid" to a plain true fact or null, and add a flag.
 family        related words in the same language (derivations, compounds), up to 5
-synonyms      up to 4: {"word", "note" (nuance, ≤ 8 words, or null)}
+synonyms      up to 4: {"word", "note" (nuance, ≤ 8 words, or null)}. Only real, common words you are certain exist; leave a synonym out rather than invent one.
+              Notes on synonyms, bridges and etymology roots are written in the card's own language for the native track, in English for the learner track.
 antonyms      up to 3 words
 collocations  up to 4 common phrases in the word's language ("neugierig auf", "be curious about")
 bridges       links to the OTHER two languages only: {"lang", "word", "type", "note"}
               type: "cognate" (same origin AND similar meaning), "false_friend" (looks similar, different meaning — note MUST say what it really means),
-                    "shared_root" (related through a common root, different word), "literal" (the literal parts of the word explain it — note explains the parts)
+                    "shared_root" (related through a common root, different word: the note MUST name the common ancestor, e.g. "both from Latin pirum"; German anrufen and English call are NOT related), "literal" (the literal parts of the word explain it — note explains the parts)
               Only real, verifiable links. Never label a word a cognate without shared origin. 0–3 bridges.
 mnemonics     exactly 2: [{"audience":"kid","type":...,"text":...},{"audience":"adult","type":...,"text":...}]
               type: sound | image | story | bridge | morphology. Short, memorable, clearly a memory trick (not presented as history).
-watch_out     0–3 short warnings in English (common mistakes, confusable words, false friends, spelling traps)
+watch_out     0–3 short warnings (common mistakes, confusable words, false friends, spelling traps): in the card's own language for the native track, in English for the learner track. Concrete and useful only; leave it empty rather than pad.
 distractors   {"meanings": 3 plausible WRONG kid-level definitions in the word's language,
                "words": 3 other real words of the same pos and similar level, NOT synonyms of the target}
-cloze         exactly 2 NEW sentences (not the examples) with the target replaced by "___": [{"sentence","answer"}] (answer = the exact missing form)
+cloze         exactly 2 NEW sentences (not the examples) with the target replaced by exactly ONE gap "___": [{"sentence","answer"}] (answer = the exact missing form). For a separable German verb blank only one word (use the participle or the infinitive: "Gestern hat Sam seine Lehrerin ___." → "angerufen"), never two gaps.
 image_prompt  one sentence describing a simple, friendly illustration for the first sense (no text in image), or null for words that cannot be pictured
 flags         array of strings for anything uncertain: "check:etymology", "check:ipa", "check:grammar", "check:level", "check:bridge", or [] if none
 ```
@@ -65,9 +67,9 @@ flags         array of strings for anything uncertain: "check:etymology", "check
 ## 4. Safety and style
 - Kid content: no violence, weapons, death, romance, alcohol, drugs, scary or sad scenes, brand names, trademarked characters, celebrities, religion or politics, stereotypes. Use varied, neutral first names (Mia, Leo, Amara, Jonas, Inès, Ravi, Yuki, Sam).
 - Adult content: neutral and respectful; same bans except mild everyday topics are fine.
-- German: current spelling (Rechtschreibreform 2006), nouns capitalised, "du" when addressing children.
+- German: current spelling (Rechtschreibreform 2006), nouns capitalised, "du" when addressing children. Use ß as in Germany and Austria (großen, Straße, draußen, weiß, Spaß), NOT the Swiss "ss", unless the batch header says "German spelling: CH".
 - French: correct accents and elision; use "tu" with children; a space before ? ! : ; as in French typography.
-- English: US spelling unless the batch says UK.
+- English: US spelling unless the batch says UK, also inside English translations (Mom, color, neighbor).
 
 ## 5. Grammar object (exact keys)
 - **de noun**: {"gender":"m|f|n","article":"der|die|das","plural": "Äpfel" or null,"genitive_sg":"Apfels","n_declension":false,

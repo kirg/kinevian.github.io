@@ -36,7 +36,7 @@ Open `batches/test/de-wl2-001.txt`, copy all of it, paste it into a **new Muse c
 ```bash
 python3 tools/validate.py drafts/de/test.muse.jsonl --fix-prompt
 ```
-Look at the output and read the cards yourself. Good signs: all 5 cards complete, 0 errors, German articles and case tables right, kid definitions really simple. If it's cut off or full of errors, lower `--size`, or paste the `--fix-prompt` text back to the chat and see if it corrects itself.
+German spelling defaults to ß (Germany/Austria); for Swiss spelling add `--german CH` to `make_batches.py` and `--spelling ch` to `validate.py`. Look at the output and read the cards yourself. Good signs: all 5 cards complete, 0 errors, German articles and case tables right, kid definitions really simple. If it's cut off or full of errors, lower `--size`, or paste the `--fix-prompt` text back to the chat and see if it corrects itself.
 
 ### 3. Set up Muse once (optional) or use standalone messages
 - **If Muse has persistent instructions / a project / memory:** paste the rules from `prompts/00-setup-card-writer.md` (everything under the first `---`) there once, start the message with the line "This is a plain text-writing task. Do not use tools, apps, web search or memory, do not ask me questions.", then send only the short batch messages (no `--standalone`).
