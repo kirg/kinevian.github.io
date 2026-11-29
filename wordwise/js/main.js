@@ -210,7 +210,7 @@
       }
     });
     S.logDay(p, { answered: s.answers.length, correct: ok }, t);
-    p.tests.unshift({ date: WW.todayStr(t), label: s.label, total: s.answers.length, correct: ok, wrong: wrong });
+    p.tests.unshift({ id: WW.todayStr(t) + '-' + t.toString(36), date: WW.todayStr(t), label: s.label, total: s.answers.length, correct: ok, wrong: wrong });
     p.tests = p.tests.slice(0, 30);
     var list = s.answers.map(function (a) {
       var c = WW.card(a.q.cardId);
@@ -309,7 +309,7 @@
       if (r.name === 'words') html = wordsHTML();
       else if (r.name === 'tests') html = testsHTML();
       else if (r.name === 'progress') html = progressHTML();
-      else if (r.name === 'options') html = V.settings({ p: p, levels: WW.levelsAvailable(), profiles: S.profiles(), voiceInfo: speech.info(), cardCount: WW.content.cards.length });
+      else if (r.name === 'options') html = V.settings({ p: p, sync: WW.sync.state, levels: WW.levelsAvailable(), profiles: S.profiles(), voiceInfo: speech.info(), cardCount: WW.content.cards.length });
       else { r.name = 'home'; html = homeHTML(); }
       key = r.name;
     }
@@ -351,6 +351,9 @@
       case 'add-profile': ui.adding = true; render(); break;
       case 'cancel-add': ui.adding = false; render(); break;
       case 'export': exportBackup(); break;
+      case 'sync-signin': WW.sync.signIn(); break;
+      case 'sync-now': WW.sync.syncNow(); break;
+      case 'sync-signout': WW.sync.signOut(); break;
       case 'delete-profile':
         if (window.confirm('Delete "' + p.name + '" and all progress on this device?')) { S.deleteProfile(p.id); go('#home'); }
         break;
@@ -374,7 +377,7 @@
       startTest(d.scope || 'all', parseInt(d.n, 10) || 10);
     } else if (kind === 'settings') {
       p.name = (d.name || p.name).trim() || p.name; p.mode = d.mode; p.spelling = d.spelling; p.perDay = parseInt(d.perDay, 10) || 3;
-      p.translations = d.translations === 'on'; p.grammar = d.grammar;
+      p.translations = d.translations === 'on'; p.grammar = d.grammar; p.settingsAt = Date.now();
       var lv2 = asList(d.levels); if (lv2.length) p.levels = lv2;
       S.save(); WW.setSpelling(p.spelling); render();
     }
@@ -405,6 +408,8 @@
 
   /* ---------- start ---------- */
   speech.init();
+  S.onSave = WW.sync.schedule;
+  WW.sync.init();
   WW.app = { render: render, ui: ui, speech: speech };
   WW.loadContent().then(function () {
     var p = P(); if (p) WW.setSpelling(p.spelling);

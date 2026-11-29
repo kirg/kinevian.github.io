@@ -16,9 +16,14 @@
 
   var db = read() || { version: 1, activeId: null, profiles: {} };
   mem = db;
+  db.tombstones = db.tombstones || {};          // deleted profiles, so a deletion also reaches other devices
 
   var store = {
-    save: function () { return write(db); },
+    save: function () { var ok = write(db); if (typeof store.onSave === 'function') store.onSave(); return ok; },
+    dbRef: function () { return db; },
+    /* used by sync: write a merged profile without triggering another sync */
+    applyLocal: function (p) { db.profiles[p.id] = p; if (!db.activeId) db.activeId = p.id; write(db); },
+    removeLocal: function (id) { delete db.profiles[id]; if (db.activeId === id) db.activeId = Object.keys(db.profiles)[0] || null; write(db); },
 
     profiles: function () { return Object.keys(db.profiles).map(function (k) { return db.profiles[k]; }); },
     active: function () { return db.activeId ? db.profiles[db.activeId] || null : null; },
@@ -30,13 +35,13 @@
         id: id, name: (o.name || 'Learner').trim() || 'Learner', mode: o.mode === 'adult' ? 'adult' : 'kid',
         spelling: o.spelling === 'de' ? 'de' : 'ch', perDay: o.perDay || 3, levels: (o.levels || []).map(Number),
         translations: o.mode === 'adult', grammar: o.mode === 'adult' ? 'full' : 'simple',
-        createdAt: Date.now(), cards: {}, introduced: {}, plan: {}, days: {}, tests: []
+        createdAt: Date.now(), settingsAt: Date.now(), cards: {}, introduced: {}, plan: {}, days: {}, tests: []
       };
       db.profiles[id] = p; db.activeId = id; store.save();
       return p;
     },
     deleteProfile: function (id) {
-      delete db.profiles[id];
+      delete db.profiles[id]; db.tombstones[id] = Date.now();
       if (db.activeId === id) db.activeId = Object.keys(db.profiles)[0] || null;
       store.save();
     },
@@ -85,9 +90,9 @@
     importJSON: function (text) {
       var d = JSON.parse(text);
       if (!d || typeof d !== 'object' || !d.profiles) throw new Error('This is not a WordWise backup.');
-      db = d; mem = d; store.save();
+      db = d; mem = d; db.tombstones = db.tombstones || {}; store.save();
     },
-    resetAll: function () { db = { version: 1, activeId: null, profiles: {} }; mem = db; store.save(); }
+    resetAll: function () { db = { version: 1, activeId: null, profiles: {}, tombstones: {} }; mem = db; store.save(); }
   };
 
   WW.store = store;

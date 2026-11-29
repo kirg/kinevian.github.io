@@ -469,6 +469,9 @@ users/{uid}/assignments/{id}                 parent/teacher word lists and tests
 - Progress screens (weekly charts, streaks, test history, parent dashboard) read from the `days` and `tests` documents; a nightly Cloud Function writes small weekly summary documents so charts load fast and the weekly parent email is cheap to build.
 - Export (JSON/CSV) and "delete my data" per profile.
 
+### 9.5a Sync as built (prototype)
+Local progress (localStorage) is the working copy; when signed in with Google the app merges it with Firestore. Each profile is stored as `users/{uid}/profiles/{pid}` (settings, started words, daily plan, daily counters, recent tests) plus 16 small shard documents `…/shards/{0-15}` holding the spaced-repetition card states (a card goes to the shard given by a hash of its key). With 4,000 learned words the profile document is about 216 KB and the largest shard about 99 KB (limit 1 MB). The merge is deterministic and order-independent (newest answer per card wins, started words are unioned, daily counters take the larger value, settings follow the latest change, a deleted profile stays deleted), so devices converge however they sync; this is covered by unit tests. Setup steps: `docs/firebase-setup.md`; code: `wordwise/js/syncmerge.js`, `wordwise/js/sync.js`; rules: `wordwise/firebase/firestore.rules`.
+
 ### 9.6 Storage needed for word content and progress
 
 > **Family edition:** text only (no audio files or illustrations): ~1.2 KB per card compressed, ~5 MB for 4,500 words on the server and at most ~5–10 MB per device, plus ~2 MB of progress data per person per year.

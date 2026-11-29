@@ -375,6 +375,13 @@
     h += '<section class="card stack"><h2>Profiles</h2><ul class="plain">' + o.profiles.map(function (x) {
       return '<li class="row between"><span>' + E(x.name) + (x.id === p.id ? ' <span class="muted small">(current)</span>' : '') + '</span>' + (x.id === p.id ? '' : btn('Switch', 'switch-profile', ' data-id="' + E(x.id) + '"', 'small ghost')) + '</li>';
     }).join('') + '</ul>' + btn('Add a profile', 'add-profile', '', 'ghost') + '</section>';
+    var sy = o.sync || {}, acct;
+    if (!sy.configured) acct = '<p class="muted small">Not set up yet: progress stays on this device. See <code>docs/firebase-setup.md</code> in the repository to turn on Google sign-in and sync between devices.</p>';
+    else if (!sy.signedIn) acct = '<p class="muted small">Sign in so progress is saved online and follows each child from phone to tablet. We do not store your email address.</p>' + btn('Sign in with Google', 'sync-signin', sy.ready ? '' : ' disabled', 'primary');
+    else acct = '<p>Signed in with Google. Progress syncs automatically.</p><p class="muted small">' + (sy.busy ? 'Syncing…' : sy.last ? 'Last synced ' + E(new Date(sy.last).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : 'Not synced yet') + '</p>' +
+      '<div class="row gap wrap">' + btn('Sync now', 'sync-now', sy.busy ? ' disabled' : '', 'ghost') + btn('Sign out', 'sync-signout', '', 'ghost') + '</div>';
+    if (sy.error) acct += '<p class="note" role="alert">' + E(sy.error) + '</p>';
+    h += '<section class="card stack"><h2>Account and sync</h2>' + acct + '</section>';
     h += '<section class="card stack"><h2>Backup</h2><p class="muted small">Progress is saved on this device only. Download a backup to move it to another device. Google sign-in and online sync are coming next.</p>' +
       btn('Download backup', 'export', '', 'ghost') + '<label class="btn ghost filebtn">Restore backup<input type="file" accept="application/json,.json" data-action="import" hidden></label></section>';
     h += '<section class="card stack"><h2>Sound</h2>' + btn(ICON.sound + ' Test the voice', 'speak', ' data-text="Guten Tag! Das ist ein Test."', 'ghost') +
