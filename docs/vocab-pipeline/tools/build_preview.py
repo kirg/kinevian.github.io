@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Bundle the WordWise app and its word data into ONE html file (for a quick preview link or a USB-stick copy).
 
-  python3 docs/vocab-pipeline/tools/build_preview.py wordwise OUTPUT.html
+  python3 docs/vocab-pipeline/tools/build_preview.py wordwise OUTPUT.html [--extra fr=samples/learner-fr.jsonl --extra en=...]
+
+--extra adds more languages from any JSONL file (for previews only; the real app loads data/<lang>.jsonl).
 
 The bundle has no service worker (no offline install); progress is still saved in the browser.
 """
@@ -10,8 +12,15 @@ import re
 import sys
 from pathlib import Path
 
-app = Path(sys.argv[1] if len(sys.argv) > 1 else "wordwise")
-out = Path(sys.argv[2] if len(sys.argv) > 2 else "wordwise-preview.html")
+args = sys.argv[1:]
+extras = {}
+while "--extra" in args:
+    i = args.index("--extra")
+    k, v = args[i + 1].split("=", 1)
+    extras[k] = Path(v)
+    del args[i:i + 2]
+app = Path(args[0] if args else "wordwise")
+out = Path(args[1] if len(args) > 1 else "wordwise-preview.html")
 html = (app / "index.html").read_text(encoding="utf-8")
 
 css = (app / "styles.css").read_text(encoding="utf-8")
@@ -20,8 +29,20 @@ html = re.sub(r'<link rel="manifest"[^>]*>\n?', "", html)
 html = re.sub(r'<link rel="apple-touch-icon"[^>]*>\n?', "", html)
 html = re.sub(r'<link rel="icon"[^>]*>\n?', "", html)
 
-data = json.dumps((app / "data" / "de.jsonl").read_text(encoding="utf-8"), ensure_ascii=False).replace("</", "<\\/")
-data_tag = "<script>window.WORDWISE_DATA = {de: " + data + "};</script>\n"
+import collections
+
+langs = {"de": app / "data" / "de.jsonl"}
+langs.update(extras)
+manifest = {"languages": {}}
+parts = []
+for lang, path in langs.items():
+    text = path.read_text(encoding="utf-8")
+    rows = [json.loads(x) for x in text.splitlines() if x.strip()]
+    manifest["languages"][lang] = {"cards": len(rows), "levels": {str(k): v for k, v in sorted(collections.Counter(r["wl"] for r in rows).items())}}
+    parts.append(json.dumps(lang) + ": " + json.dumps(text, ensure_ascii=False))
+parts.append("manifest: " + json.dumps(manifest))
+data = "{" + ", ".join(parts) + "}"
+data_tag = "<script>window.WORDWISE_DATA = " + data.replace("</", "<\\/") + ";</script>\n"
 
 
 def inline(m):

@@ -18,11 +18,20 @@
   mem = db;
   db.tombstones = db.tombstones || {};          // deleted profiles, so a deletion also reaches other devices
 
+  /* older profiles only knew German: give them the language fields */
+  function upgrade(p) {
+    if (!p.native) p.native = 'de';
+    if (!p.langs || !p.langs.length) p.langs = ['de'];
+    if (!p.levelsBy) { p.levelsBy = {}; if (p.levels && p.levels.length) p.levelsBy.de = p.levels.map(Number); }
+    return p;
+  }
+  Object.keys(db.profiles).forEach(function (k) { upgrade(db.profiles[k]); });
+
   var store = {
     save: function () { var ok = write(db); if (typeof store.onSave === 'function') store.onSave(); return ok; },
     dbRef: function () { return db; },
     /* used by sync: write a merged profile without triggering another sync */
-    applyLocal: function (p) { db.profiles[p.id] = p; if (!db.activeId) db.activeId = p.id; write(db); },
+    applyLocal: function (p) { db.profiles[p.id] = upgrade(p); if (!db.activeId) db.activeId = p.id; write(db); },
     removeLocal: function (id) { delete db.profiles[id]; if (db.activeId === id) db.activeId = Object.keys(db.profiles)[0] || null; write(db); },
 
     profiles: function () { return Object.keys(db.profiles).map(function (k) { return db.profiles[k]; }); },
@@ -33,7 +42,8 @@
       var id = 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
       var p = {
         id: id, name: (o.name || 'Learner').trim() || 'Learner', mode: o.mode === 'adult' ? 'adult' : 'kid',
-        spelling: o.spelling === 'de' ? 'de' : 'ch', perDay: o.perDay || 3, levels: (o.levels || []).map(Number),
+        spelling: o.spelling === 'de' ? 'de' : 'ch', perDay: o.perDay || 3,
+        native: o.native || 'de', langs: (o.langs && o.langs.length ? o.langs : ['de']), levelsBy: o.levelsBy || {},
         translations: o.mode === 'adult', grammar: o.mode === 'adult' ? 'full' : 'simple',
         createdAt: Date.now(), settingsAt: Date.now(), cards: {}, introduced: {}, plan: {}, days: {}, tests: []
       };
@@ -90,7 +100,9 @@
     importJSON: function (text) {
       var d = JSON.parse(text);
       if (!d || typeof d !== 'object' || !d.profiles) throw new Error('This is not a WordWise backup.');
-      db = d; mem = d; db.tombstones = db.tombstones || {}; store.save();
+      db = d; mem = d; db.tombstones = db.tombstones || {};
+      Object.keys(db.profiles).forEach(function (k) { upgrade(db.profiles[k]); });
+      store.save();
     },
     resetAll: function () { db = { version: 1, activeId: null, profiles: {}, tombstones: {} }; mem = db; store.save(); }
   };

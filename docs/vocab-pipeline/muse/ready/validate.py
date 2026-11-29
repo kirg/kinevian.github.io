@@ -40,6 +40,12 @@ CASES = ["nom", "acc", "dat", "gen"]
 TARGET = re.compile(r"\[\[([^\[\]]+)\]\]")
 
 
+def WW_norm(s):
+    s = str(s or "").lower().replace("ß", "ss")
+    s = "".join(ch for ch in __import__("unicodedata").normalize("NFD", s) if __import__("unicodedata").category(ch) != "Mn")
+    return re.sub(r"[^a-z0-9 ]", "", s).strip()
+
+
 def words(text):
     return len(re.findall(r"[\w'’-]+", text or ""))
 
@@ -54,6 +60,8 @@ def check_card(c, seen):
         # forward compatible: fields starting with x_ and anything inside "ext" are allowed
         if k not in REQUIRED and k not in OPTIONAL and not k.startswith("x_"):
             w.append(f"unknown field '{k}' (use x_{k} or put it in ext)")
+    if "flags" in c and not (isinstance(c["flags"], list) and all(isinstance(f, str) for f in c["flags"])):
+        e.append("flags must be a list of short strings (it is " + type(c["flags"]).__name__ + ")")
     if "ext" in c and not isinstance(c["ext"], dict):
         e.append("ext must be an object")
     if c.get("schema") not in (None, SCHEMA):
@@ -186,7 +194,7 @@ def check_card(c, seen):
                 if bare(cases["dat"]["pl"]) != want:
                     w.append(f"de noun: dative plural is usually '{want}'")
             gsg = g.get("genitive_sg")
-            if gsg and gen in ("m", "n") and not g.get("n_declension") and gsg == lemma:
+            if gsg and gen in ("m", "n") and not g.get("n_declension") and gsg == lemma and not str(lemma).endswith(("us", "is", "os")):
                 e.append(f"de noun: masculine/neuter genitive needs -s/-es (des {lemma}s), not '{gsg}'")
             if gsg and gen == "f" and gsg != lemma:
                 w.append(f"de noun: feminine genitive is unchanged ('{lemma}'), not '{gsg}'")
@@ -250,6 +258,15 @@ def check_card(c, seen):
     for k in ("meanings", "words"):
         if len(d.get(k) or []) != 3:
             e.append(f"distractors.{k} needs exactly 3")
+    right = {WW_norm(s.get("kid_def", "")) for s in senses} | {WW_norm(s.get("adult_def", "")) for s in senses}
+    seen_m = set()
+    for m_ in d.get("meanings") or []:
+        k_ = WW_norm(m_)
+        if k_ in right:
+            e.append("a wrong answer (distractors.meanings) repeats the correct definition")
+        if k_ in seen_m:
+            e.append("distractors.meanings has the same wrong answer twice")
+        seen_m.add(k_)
     syn = {str(s.get("word", "")).lower() for s in c["synonyms"] or []}
     for x in d.get("words") or []:
         if str(x).lower() in syn or str(x).lower() == lem:

@@ -25,13 +25,14 @@
   function btn(label, action, attrs, cls) {
     return '<button type="button" class="btn ' + (cls || '') + '" data-action="' + action + '"' + (attrs || '') + '>' + label + '</button>';
   }
-  function speakBtn(text, label, rate) {
-    return '<button type="button" class="icon-btn" data-action="speak" data-text="' + E(text) + '"' + (rate ? ' data-rate="' + rate + '"' : '') +
+  function speakBtn(text, label, rate, lang) {
+    return '<button type="button" class="icon-btn" data-action="speak" data-text="' + E(text) + '"' + (rate ? ' data-rate="' + rate + '"' : '') + (lang ? ' data-lang="' + lang + '"' : '') +
       ' aria-label="' + E(label || 'Listen') + '">' + ICON.sound + '</button>';
   }
   function artSpan(c) {
     var a = c.grammar && c.grammar.article;
-    return (c.pos === 'noun' && a) ? '<span class="art ' + WW.ARTICLE_CLASS[a] + '">' + E(a) + '</span> ' : '';
+    if (c.pos !== 'noun' || !a) return '';
+    return '<span class="art ' + WW.artClass(c) + '">' + E(a) + '</span>' + (a === "l'" ? '' : ' ');
   }
   V.wordHTML = function (c) { return artSpan(c) + T(c.lemma); };
 
@@ -56,12 +57,32 @@
 
   /* ---------- setup ---------- */
   /* which word levels: checkboxes; `chosen` = array of wl numbers, null = first level only */
-  V.levelField = function (levels, chosen) {
+  V.levelField = function (levels, chosen, lang, legend, hidden) {
     if (levels.length < 2) return '';
-    return '<fieldset class="field"><legend>Which words?</legend>' + levels.map(function (l, i) {
+    var name = lang ? 'levels_' + lang : 'levels';
+    return '<fieldset class="field lvl lvl-' + (lang || '') + '"' + (hidden ? ' hidden' : '') + '><legend>' + E(legend || 'Which words?') + '</legend>' + levels.map(function (l, i) {
       var on = chosen && chosen.length ? chosen.indexOf(l.wl) >= 0 : (chosen === null ? i === 0 : true);
-      return '<label class="radio"><input type="checkbox" name="levels" value="' + l.wl + '"' + (on ? ' checked' : '') + '><span><b>' + E(l.label) + '</b><small>' + l.count + ' words</small></span></label>';
+      return '<label class="radio"><input type="checkbox" name="' + name + '" value="' + l.wl + '"' + (on ? ' checked' : '') + '><span><b>' + E(l.label) + '</b><small>' + l.count + ' words</small></span></label>';
     }).join('') + '</fieldset>';
+  };
+  var LN = { de: 'German', fr: 'French', en: 'English' };
+  /* language pickers: which languages to learn, own language */
+  V.langFields = function (o, p) {
+    var av = o.languages || ['de'], h = '';
+    var on = function (l) { return p ? (p.langs || ['de']).indexOf(l) >= 0 : l === av[0]; };
+    if (av.length > 1) {
+      h += '<fieldset class="field"><legend>Languages to learn</legend>' + av.map(function (l) {
+        return '<label class="radio"><input type="checkbox" name="langs" value="' + l + '"' + (on(l) ? ' checked' : '') + '><span><b>' + LN[l] + '</b></span></label>';
+      }).join('') + '</fieldset>' +
+      '<label class="field"><span>My own language</span><select name="native">' + ['de', 'fr', 'en'].map(function (l) {
+        return '<option value="' + l + '"' + ((p ? p.native : 'de') === l ? ' selected' : '') + '>' + LN[l] + '</option>';
+      }).join('') + '</select><small class="muted">Words in your own language come with school-level explanations; words in other languages are taught as a foreign language with translations.</small></label>';
+    }
+    av.forEach(function (l) {
+      var lv = (o.levelsBy || {})[l] || [];
+      h += V.levelField(lv, p ? (p.levelsBy || {})[l] || [] : null, l, LN[l] + ': which words?', !on(l));
+    });
+    return h;
   };
   V.setup = function (o) {
     o = o || {};
@@ -75,7 +96,7 @@
       '<fieldset class="field"><legend>German spelling</legend>' +
       '<label class="radio"><input type="radio" name="spelling" value="ch" checked><span><b>Swiss</b><small>ss instead of ß (Strasse)</small></span></label>' +
       '<label class="radio"><input type="radio" name="spelling" value="de"><span><b>Standard (Germany, Austria)</b><small>with ß (Straße)</small></span></label></fieldset>' +
-      V.levelField(o.levels || [], null) +
+      V.langFields(o, null) +
       '<label class="field"><span>New words per day</span><select name="perDay"><option>2</option><option selected>3</option><option>5</option><option>8</option></select></label>' +
       '<button class="btn primary big" type="submit">Start</button>' + (o.canCancel ? btn('Cancel', 'cancel-add', '', 'ghost') : '') + '</form></section>';
   };
@@ -91,11 +112,50 @@
   }
   var CASE_LABEL = { acc: 'accusative', dat: 'dative', gen: 'genitive', 'two-way': 'accusative or dative' };
 
-  function grammarHTML(c, o) {
+  function grammarFr(c, o) {
     var g = c.grammar || {}, h = '', full = o.full;
     if (c.pos === 'noun') {
+      var gt = { m: 'masculine', f: 'feminine' }[g.gender] || '';
+      h += '<p>' + (g.article ? '<span class="art ' + WW.artClass(c) + '">' + E(g.article) + '</span>' + (g.article === "l'" ? '' : ' ') : '') + '<b>' + T(c.lemma) + '</b> <span class="muted">(' + gt + ')</span></p>';
+      h += '<p>Plural: ' + (g.plural ? '<b>les ' + T(g.plural) + '</b>' : '<span class="muted">no plural</span>') + '</p>';
+      if (g.article === "l'") h += '<p class="note">Before a vowel or a silent h, <b>le</b> and <b>la</b> both become <b>l\'</b>, so look at the colour or the gender above to know which it is.</p>';
+      if (g.h_aspire) h += '<p class="note">Aspirated h: no elision (<b>le</b> ' + T(c.lemma) + ').</p>';
+    } else if (c.pos === 'verb') {
+      var aux = g.auxiliary === 'être' ? 'est' : 'a';
+      h += '<p><b>' + T(c.lemma) + '</b>' + (g.group ? ' <span class="muted">(group ' + E(g.group) + ')</span>' : '') + (g.reflexive ? ' <span class="muted">(reflexive: se)</span>' : '') + '</p>';
+      h += '<p>perfect: <b>il ' + aux + ' ' + T(g.participle || '') + '</b></p>';
+      if (full && g.present) {
+        var rows = [['je', 'nous'], ['tu', 'vous'], ['il', 'ils']];
+        h += '<table class="cases"><thead><tr><th colspan="2" scope="colgroup">Présent</th></tr></thead><tbody>' +
+          rows.map(function (r) { return '<tr><td lang="fr"><span class="muted">' + r[0] + '</span> ' + T(g.present[r[0]] || '') + '</td><td lang="fr"><span class="muted">' + r[1] + '</span> ' + T(g.present[r[1]] || '') + '</td></tr>'; }).join('') + '</tbody></table>';
+      } else if (g.present) {
+        h += '<p>je <b>' + T(g.present.je || '') + '</b> · nous <b>' + T(g.present.nous || '') + '</b></p>';
+      }
+    } else if (c.pos === 'adjective') {
+      h += '<p>masc. <b>' + T(g.masc_sg || '') + '</b> · fém. <b>' + T(g.fem_sg || '') + '</b></p><p>pl. <b>' + T(g.masc_pl || '') + '</b> / <b>' + T(g.fem_pl || '') + '</b>' +
+        (g.before_vowel ? ' · before a vowel: <b>' + T(g.before_vowel) + '</b>' : '') + '</p>';
+    }
+    return h;
+  }
+  function grammarEn(c, o) {
+    var g = c.grammar || {}, h = '';
+    if (c.pos === 'noun') {
+      h += g.countable === false ? '<p class="muted">Uncountable: no plural.</p>' : '<p>Plural: <b>' + T(g.plural || '') + '</b></p>';
+    } else if (c.pos === 'verb') {
+      h += '<p>he/she: <b>' + T(g.third_person || '') + '</b> · past: <b>' + T(g.past || '') + '</b> · past participle: <b>' + T(g.past_participle || '') + '</b></p>';
+    } else if (c.pos === 'adjective') {
+      h += '<p>Comparative: <b>' + T(g.comparative || '–') + '</b> · Superlative: <b>' + T(g.superlative || '–') + '</b></p>';
+    }
+    return h;
+  }
+
+  function grammarHTML(c, o) {
+    var g = c.grammar || {}, h = '', full = o.full;
+    if (c.lang === 'fr') return grammarFr(c, o);
+    if (c.lang === 'en') return grammarEn(c, o);
+    if (c.pos === 'noun') {
       var genderTxt = { m: 'masculine', f: 'feminine', n: 'neuter' }[g.gender] || '';
-      h += '<p>' + (g.article ? '<span class="art ' + WW.ARTICLE_CLASS[g.article] + '">' + E(g.article) + '</span> ' : '') + '<b>' + T(c.lemma) + '</b> <span class="muted">(' + genderTxt + ')</span></p>';
+      h += '<p>' + (g.article ? '<span class="art ' + WW.artClass(c) + '">' + E(g.article) + '</span> ' : '') + '<b>' + T(c.lemma) + '</b> <span class="muted">(' + genderTxt + ')</span></p>';
       h += '<p>Plural: ' + (g.plural ? '<b>die ' + T(g.plural) + '</b>' : '<span class="muted">no plural</span>') +
         (g.genitive_sg ? ' · Genitive: <b>' + T(g.genitive_sg) + '</b>' : '') + '</p>';
       if (g.n_declension) h += '<p class="note">This noun adds <b>-n / -en</b> in most cases (n-declension).</p>';
@@ -139,17 +199,19 @@
     h += '<header class="wc-head"><div class="chips">' + chips + '</div>' +
       '<h1 class="wc-word" lang="de">' + V.wordHTML(c) + '</h1>' +
       '<p class="wc-sub">' + T((c.syllables || []).join(' · ')) + '  ·  ' + E(c.ipa || '') + '</p>' +
-      '<div class="row gap"><button type="button" class="btn small" data-action="speak" data-text="' + E(c.lemma) + '">' + ICON.sound + ' Hear it</button>' +
-      '<button type="button" class="btn small ghost" data-action="speak" data-text="' + E(c.lemma) + '" data-rate="0.6">Slow</button></div></header>';
+      '<div class="row gap"><button type="button" class="btn small" data-action="speak" data-lang="' + c.lang + '" data-text="' + E(c.lemma) + '">' + ICON.sound + ' Hear it</button>' +
+      '<button type="button" class="btn small ghost" data-action="speak" data-lang="' + c.lang + '" data-text="' + E(c.lemma) + '" data-rate="0.6">Slow</button></div></header>';
 
     /* meaning */
     var meaning = '<p class="def" lang="de">' + T(kid ? s.kid_def : s.adult_def) + '</p>';
     if (!kid && s.kid_def) meaning += '<p class="muted small" lang="de">' + T(s.kid_def) + '</p>';
-    if (o.tr && s.translations) {
-      var trs = [];
-      if (s.translations.en) trs.push('English: <b>' + E(s.translations.en) + '</b>');
-      if (s.translations.fr) trs.push('Français: <b>' + E(s.translations.fr) + '</b>');
-      meaning += '<p class="tr">' + trs.join(' · ') + '</p>';
+    var learner = !!o.learner, base = o.base || 'en', showTr = o.tr || learner;
+    var trLangs = function (tr) {                    // learners see their own language; others see every other language
+      return Object.keys(tr || {}).filter(function (l) { return l !== c.lang && tr[l] && (o.tr || l === base); }).sort(function (x, y) { return (y === base) - (x === base); });
+    };
+    if (showTr && s.translations) {
+      var trs = trLangs(s.translations).map(function (l) { return LN[l] + ': <b>' + E(s.translations[l]) + '</b>'; });
+      if (trs.length) meaning += '<p class="tr">' + trs.join(' · ') + '</p>';
     }
     h += sec('Meaning', meaning);
     if (kid && s.adult_def) more += sec('In more detail', '<p lang="de">' + T(s.adult_def) + '</p>');
@@ -157,8 +219,8 @@
     /* examples */
     h += sec('Examples', '<ul class="examples">' + (s.examples || []).map(function (e) {
       var tr = '';
-      if (o.tr && e.translations) tr = '<div class="tr">' + [e.translations.en, e.translations.fr].filter(Boolean).map(E).join(' · ') + '</div>';
-      return '<li>' + speakBtn(WW.plainMarks(e.text), 'Listen to the sentence') + '<div><div lang="de">' + WW.hl(e.text) + '</div>' + tr + '</div></li>';
+      if (showTr && e.translations) tr = '<div class="tr">' + trLangs(e.translations).map(function (l) { return E(e.translations[l]); }).join(' · ') + '</div>';
+      return '<li>' + speakBtn(WW.plainMarks(e.text), 'Listen to the sentence', 0, c.lang) + '<div><div lang="de">' + WW.hl(e.text) + '</div>' + tr + '</div></li>';
     }).join('') + '</ul>');
 
     /* word story */
@@ -198,7 +260,7 @@
 
     if (kid && more) h += '<details class="more"><summary>More about this word</summary>' + more + '</details>';
     else h += more;
-    return '<article class="wordcard">' + h + '</article>';
+    return ('<article class="wordcard">' + h + '</article>').replace(/lang="de"/g, 'lang="' + c.lang + '"');
   };
 
   /* ---------- home ---------- */
@@ -241,7 +303,7 @@
     }
     if (q.prompt.text) h += '<p class="q-text" lang="' + (q.type === 'recall' ? 'en' : 'de') + '">' + T(q.prompt.text) + '</p>';
     if (q.prompt.sentence) h += '<p class="q-text" lang="de">' + T(q.prompt.sentence).replace('___', '<span class="blank">' + (a ? E(WW.sp(q.feedback.answer)) : '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;') + '</span>') + '</p>';
-    if (q.prompt.speak && !o.noSpeak) h += '<p>' + speakBtn(q.prompt.speak, 'Listen') + '</p>';
+    if (q.prompt.speak && !o.noSpeak) h += '<p>' + speakBtn(q.prompt.speak, 'Listen', 0, q.lang) + '</p>';
 
     if (q.kind === 'choice') {
       h += '<div class="opts" role="group" aria-label="Answers">' + q.options.map(function (op, i) {
@@ -258,14 +320,14 @@
 
     if (a && o.showFeedback) {
       var fb = q.feedback || {}, filled = fb.sentenceFilled;
-      h += '<div class="feedback ' + (a.correct ? 'good' : 'bad') + '" role="status"><p class="fb-head">' + (a.correct ? 'Richtig! Correct.' : 'Not quite.') + '</p>' +
+      h += '<div class="feedback ' + (a.correct ? 'good' : 'bad') + '" role="status"><p class="fb-head">' + (a.correct ? ({ de: 'Richtig! Correct.', fr: 'Correct !', en: 'Correct!' }[q.lang] || 'Correct!') : 'Not quite.') + '</p>' +
         '<p lang="de">' + (filled ? T(filled) : '<b>' + T(fb.answer) + '</b>') + '</p>' +
         (fb.extra ? '<p class="muted small" lang="de">' + T(fb.extra) + '</p>' : '') +
         btn('Continue', 'next', '', 'primary') + '</div>';
     }
     if (!a && o.allowSkip) h += '<p class="center"><button type="button" class="link" data-action="skip">Skip for now</button></p>';
     h += '</section>';
-    return h;
+    return h.replace(/lang="de"/g, 'lang="' + (q.lang || 'de') + '"');
   };
 
   /* ---------- learn flow ---------- */
@@ -367,7 +429,7 @@
       '<label class="field"><span>Name</span><input name="name" maxlength="24" value="' + E(p.name) + '"></label>' +
       '<fieldset class="field"><legend>Mode</legend>' + radio('mode', 'kid', 'Child', p.mode) + radio('mode', 'adult', 'Teen or adult', p.mode) + '</fieldset>' +
       '<fieldset class="field"><legend>German spelling</legend>' + radio('spelling', 'ch', 'Swiss (ss)', p.spelling) + radio('spelling', 'de', 'Standard (ß)', p.spelling) + '</fieldset>' +
-      V.levelField(o.levels || [], p.levels || []) +
+      V.langFields(o, p) +
       '<label class="field"><span>New words per day</span><select name="perDay">' + [2, 3, 5, 8].map(function (n) { return '<option' + (p.perDay === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
       '<fieldset class="field"><legend>Show English and French translations</legend>' + radio('translations', 'on', 'Yes', p.translations ? 'on' : 'off') + radio('translations', 'off', 'No', p.translations ? 'on' : 'off') + '</fieldset>' +
       '<fieldset class="field"><legend>Grammar details (case tables, verb tables)</legend>' + radio('grammar', 'simple', 'Simple', p.grammar) + radio('grammar', 'full', 'Full', p.grammar) + '</fieldset>' +
@@ -384,10 +446,10 @@
     h += '<section class="card stack"><h2>Account and sync</h2>' + acct + '</section>';
     h += '<section class="card stack"><h2>Backup</h2><p class="muted small">Progress is saved on this device only. Download a backup to move it to another device. Google sign-in and online sync are coming next.</p>' +
       btn('Download backup', 'export', '', 'ghost') + '<label class="btn ghost filebtn">Restore backup<input type="file" accept="application/json,.json" data-action="import" hidden></label></section>';
-    h += '<section class="card stack"><h2>Sound</h2>' + btn(ICON.sound + ' Test the voice', 'speak', ' data-text="Guten Tag! Das ist ein Test."', 'ghost') +
+    h += '<section class="card stack"><h2>Sound</h2>' + (p.langs || ['de']).map(function (l) { var t = { de: 'Guten Tag! Das ist ein Test.', fr: 'Bonjour ! Ceci est un test.', en: 'Hello! This is a test.' }[l]; return btn(ICON.sound + ' Test the ' + LN[l] + ' voice', 'speak', ' data-lang="' + l + '" data-text="' + t + '"', 'ghost'); }).join('') +
       '<p class="muted small" id="voice-info">' + E(o.voiceInfo || '') + '</p></section>';
     h += '<section class="card stack"><h2>Danger zone</h2>' + btn('Delete this profile', 'delete-profile', '', 'ghost danger') + '</section>';
-    h += '<p class="muted small center">WordWise prototype · ' + E(o.cardCount) + ' German words, written with AI and checked by scripts</p>';
+    h += '<p class="muted small center">WordWise prototype · ' + E(o.cardCount) + ' words, written with AI and checked by scripts</p>';
     return h;
   };
 

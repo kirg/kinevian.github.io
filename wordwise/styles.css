@@ -182,3 +182,5 @@ details.more .sec { padding: 12px 0; border-top: 1px solid var(--line); border-r
   :root:not([data-theme="light"]) .star.on { color: #F2B53A; }
   :root:not([data-theme="light"]) .opt.ok, :root:not([data-theme="light"]) .opt.bad { color: var(--ink); }
 }
+
+[hidden] { display: none !important; }

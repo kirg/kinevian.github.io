@@ -14,6 +14,7 @@ A layer is a small spec file (layers/<name>.layer.json) that says which fields t
 Layer spec format and the rules for readers and writers: see FORMAT.md. Standard library only.
 """
 import argparse
+import collections
 import gzip
 import json
 import re
@@ -354,7 +355,8 @@ def cmd_pack(a):
         raw = "".join(json.dumps(c, ensure_ascii=False, separators=(",", ":")) + "\n" for c in packed).encode("utf-8")
         (out / f"{lang}.jsonl").write_bytes(raw)
         manifest["languages"][lang] = {"cards": len(packed), "skipped_needs_fix": len(skipped), "bytes": len(raw),
-                                       "bytes_gzip": len(gzip.compress(raw, 9)), "layers": layer_info}
+                                       "bytes_gzip": len(gzip.compress(raw, 9)), "layers": layer_info,
+                                       "levels": {str(k): v for k, v in sorted(collections.Counter(c["wl"] for c in packed).items())}}
         names = ", ".join("%s (%d)" % (k, v["count"]) for k, v in layer_info.items()) or "none"
         print(f"{lang}: {len(packed)} cards, {len(raw) / 1024:.0f} KB ({len(gzip.compress(raw, 9)) / 1024:.0f} KB gzip), "
               f"layers: {names}" + (f", {len(skipped)} left out (needs-fix)" if skipped else ""))

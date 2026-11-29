@@ -9,9 +9,10 @@
   function P() { return S.active(); }
   function now() { return Date.now(); }
   function cardOpts() { var p = P(); return { mode: p.mode, full: p.grammar === 'full', tr: !!p.translations }; }
-  function qOpts(extra) { return Object.assign({ mode: P().mode, rnd: Math.random }, extra || {}); }
+  function qOpts(extra) { return Object.assign({ mode: P().mode, native: P().native || 'de', rnd: Math.random }, extra || {}); }
 
   /* ---------- speech ---------- */
+  var VOICE = { de: ['de-ch', 'de-de'], fr: ['fr-fr', 'fr-ch', 'fr-ca'], en: ['en-gb', 'en-us'] };
   var speech = {
     voices: [],
     init: function () {
@@ -19,30 +20,42 @@
       var load = function () { speech.voices = window.speechSynthesis.getVoices() || []; };
       load(); window.speechSynthesis.onvoiceschanged = load;
     },
-    pick: function () {
-      var want = P() && P().spelling === 'ch' ? 'de-ch' : 'de-de';
-      var vs = speech.voices.filter(function (v) { return /^de/i.test(v.lang); });
-      return vs.filter(function (v) { return v.lang.toLowerCase().replace('_', '-') === want; })[0] || vs[0] || null;
+    pick: function (lang) {
+      var vs = speech.voices.filter(function (v) { return v.lang.toLowerCase().indexOf(lang) === 0; });
+      var want = (VOICE[lang] || []).slice();
+      if (lang === 'de' && P() && P().spelling === 'de') want = ['de-de', 'de-at', 'de-ch'];
+      for (var i = 0; i < want.length; i++) {
+        var hit = vs.filter(function (v) { return v.lang.toLowerCase().replace('_', '-') === want[i]; })[0];
+        if (hit) return hit;
+      }
+      return vs[0] || null;
     },
-    speak: function (text, rate) {
+    speak: function (text, rate, lang) {
       if (!window.speechSynthesis) return;
+      lang = lang || (P() && P().langs && P().langs[0]) || 'de';
       window.speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text), v = speech.pick();
-      u.lang = P() && P().spelling === 'ch' ? 'de-CH' : 'de-DE';
+      var u = new SpeechSynthesisUtterance(text), v = speech.pick(lang);
+      u.lang = WW.speechLang({ lang: lang }, P());
       if (v) { u.voice = v; u.lang = v.lang; }
       u.rate = rate || 0.95;
       window.speechSynthesis.speak(u);
     },
     info: function () {
       if (!window.speechSynthesis) return 'This browser has no speech voices.';
-      var n = speech.voices.filter(function (v) { return /^de/i.test(v.lang); }).length;
-      return n ? n + ' German voice' + (n > 1 ? 's' : '') + ' found on this device.' : 'No German voice found on this device; sound buttons may stay silent.';
+      var p = P(), out = [];
+      (p && p.langs || ['de']).forEach(function (l) {
+        var n = speech.voices.filter(function (v) { return v.lang.toLowerCase().indexOf(l) === 0; }).length;
+        out.push(n ? n + ' ' + WW.LANG_NAME[l] + ' voice' + (n > 1 ? 's' : '') + ' found.' : 'No ' + WW.LANG_NAME[l] + ' voice found on this device; sound buttons may stay silent.');
+      });
+      return out.join(' ');
     }
   };
 
   /* ---------- plan and progress logic ---------- */
   function weekTheme(t) {
-    var th = WW.content.themes;
+    var seen = {}, th = [];
+    ((P() && P().langs) || ['de']).forEach(function (l) { (WW.content.themesBy[l] || []).forEach(function (x) { if (!seen[x]) { seen[x] = 1; th.push(x); } }); });
+    th.sort();
     return th.length ? th[WW.weekIndex(t) % th.length] : '';
   }
   function pickNew(p, n, t, exclude) {
@@ -67,7 +80,7 @@
       Object.keys(p.plan).forEach(function (k) { if (k < WW.todayStr(now() - 30 * WW.DAY)) delete p.plan[k]; });
       S.save();
     }
-    return p.plan[d];
+    return p.plan[d].filter(function (id) { return WW.card(id); });
   }
   function introduce(p, id, known) {
     if (p.introduced[id]) return;
@@ -94,7 +107,7 @@
   function validDue(p) {
     return S.dueCards(p, now()).filter(function (d) {
       var c = WW.card(d.id);
-      return c && p.introduced[d.id] && quiz.typesFor(c, { mode: p.mode }).indexOf(d.type) >= 0;
+      return c && p.introduced[d.id] && quiz.typesFor(c, qOpts()).indexOf(d.type) >= 0;
     });
   }
   function counts(p) {
@@ -121,7 +134,7 @@
     var p = P(), mode = p.mode, entries = validDue(p).slice(0, REVIEW_MAX[mode]).map(function (d) {
       var c = WW.card(d.id), type = d.type;
       if (type === 'meaning') {
-        var pool = quiz.typesFor(c, { mode: mode }).filter(function (t) { return t === 'meaning' || t === 'reverse' || t === 'recall'; });
+        var pool = quiz.typesFor(c, qOpts()).filter(function (t) { return t === 'meaning' || t === 'reverse' || t === 'recall'; });
         type = pool[Math.floor(Math.random() * pool.length)];
       }
       return { q: quiz.make(c, type, qOpts()), srsType: d.type };
@@ -243,12 +256,24 @@
     return { name: h || 'home', arg: '' };
   }
 
+  /* options for the language and level pickers (setup and settings) */
+  function langOpts() {
+    var av = WW.content.available, by = {}, nat = (P() && P().native) || 'de';
+    av.forEach(function (l) { by[l] = WW.levelsAvailable(l, nat); });
+    return { languages: av, levelsBy: by };
+  }
+  function levelsFrom(d, langs) {
+    var out = {};
+    langs.forEach(function (l) { var v = asList(d['levels_' + l]); if (v.length) out[l] = v; });
+    return out;
+  }
+
   function homeHTML() {
     var p = P(), t = now(), plan = ensurePlan(p), hr = new Date().getHours();
     var c = counts(p), due = validDue(p).length;
     return V.home({
       p: p, greeting: hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening', streak: S.streak(p, t), theme: weekTheme(t),
-      levelText: (p.levels && p.levels.length === 1) ? WW.levelLabel(p.levels[0]) : '',
+      levelText: (p.langs.length === 1 && (p.levelsBy[p.langs[0]] || []).length === 1) ? WW.levelLabel(p.levelsBy[p.langs[0]][0], p.langs[0], p.native) : '',
       today: plan.map(function (id) { return { card: WW.card(id), done: !!p.introduced[id] }; }),
       due: due, reviewMax: REVIEW_MAX[p.mode], learned: c.learned, mastered: c.mastered
     });
@@ -258,7 +283,7 @@
     var visible = WW.content.cards.filter(function (c) { return WW.inLevels(p, c) || p.introduced[c.id]; });
     var counts = { all: visible.length, new: 0, learning: 0, familiar: 0, strong: 0, mastered: 0 };
     visible.forEach(function (c) { counts[S.status(p, c.id)]++; });
-    if (ui.query.trim()) rows = WW.search(ui.query); else rows = visible.slice().sort(function (a, b) { return a.lemma.localeCompare(b.lemma, 'de'); }).map(function (c) { return { card: c, via: null }; });
+    if (ui.query.trim()) rows = WW.search(ui.query, p.langs); else rows = visible.slice().sort(function (a, b) { return a.lemma.localeCompare(b.lemma, a.lang); }).map(function (c) { return { card: c, via: null }; });
     rows = rows.map(function (r) { r.status = S.status(p, r.card.id); return r; }).filter(function (r) { return f === 'all' || r.status === f; });
     return V.words({ query: ui.query, filter: f, counts: counts, rows: rows.slice(0, 300) });
   }
@@ -283,7 +308,15 @@
   function render() {
     if (!WW.content.loaded) { app.innerHTML = V.layout(V.loading('Loading words…')); return; }
     var p = P(), r = parseRoute(), html = '', nav = false, key;
-    if (!p || ui.adding) { app.innerHTML = V.layout(V.setup({ canCancel: !!p, levels: WW.levelsAvailable() }), {}); document.title = 'WordWise'; return; }
+    if (!p || ui.adding) { app.innerHTML = V.layout(V.setup(Object.assign({ canCancel: !!p }, langOpts())), {}); document.title = 'WordWise'; return; }
+    var need = {}; p.langs.forEach(function (l) { need[l] = 1; });          // also languages with progress or a plan, even if no longer chosen
+    Object.keys(p.introduced).concat([].concat.apply([], Object.keys(p.plan).map(function (k) { return p.plan[k]; }))).forEach(function (id) { need[String(id).split(':')[0]] = 1; });
+    var missing = Object.keys(need).filter(function (l) { return !WW.content.loadedLangs[l] && WW.content.available.indexOf(l) >= 0; });
+    if (missing.length) {
+      app.innerHTML = V.layout(V.loading('Loading words…'));
+      WW.ensureLanguages(missing).then(render).catch(function (e) { app.innerHTML = V.layout('<div class="center-msg"><h1 class="title">Could not load the words</h1><p>' + WW.esc(e.message || e) + '</p></div>'); });
+      return;
+    }
     WW.setSpelling(p.spelling);
     var s = ui.session;
     if (r.name === 'session') {
@@ -309,7 +342,7 @@
       if (r.name === 'words') html = wordsHTML();
       else if (r.name === 'tests') html = testsHTML();
       else if (r.name === 'progress') html = progressHTML();
-      else if (r.name === 'options') html = V.settings({ p: p, sync: WW.sync.state, levels: WW.levelsAvailable(), profiles: S.profiles(), voiceInfo: speech.info(), cardCount: WW.content.cards.length });
+      else if (r.name === 'options') html = V.settings(Object.assign({ p: p, sync: WW.sync.state, profiles: S.profiles(), voiceInfo: speech.info(), cardCount: WW.content.cards.length }, langOpts()));
       else { r.name = 'home'; html = homeHTML(); }
       key = r.name;
     }
@@ -329,7 +362,7 @@
     if (!el || el.tagName === 'INPUT') return;
     var a = el.getAttribute('data-action'), p = P();
     switch (a) {
-      case 'speak': speech.speak(el.getAttribute('data-text'), parseFloat(el.getAttribute('data-rate')) || 0); break;
+      case 'speak': speech.speak(el.getAttribute('data-text'), parseFloat(el.getAttribute('data-rate')) || 0, el.getAttribute('data-lang') || null); break;
       case 'start-learn': startLearn(ensurePlan(p).filter(function (id) { return !p.introduced[id]; })); break;
       case 'more-words':
         var plan = ensurePlan(p), more = pickNew(p, Math.min(p.perDay, 3), now(), plan);
@@ -366,9 +399,12 @@
     ev.preventDefault();
     var kind = form.getAttribute('data-form'), d = formData(form), p = P();
     if (kind === 'setup') {
-      var lv = asList(d.levels), all = WW.levelsAvailable();
-      var np = S.createProfile({ name: d.name, mode: d.mode, spelling: d.spelling, perDay: parseInt(d.perDay, 10), levels: lv.length ? lv : (all.length ? [all[0].wl] : []) });
-      ui.adding = false; WW.setSpelling(np.spelling); go('#home');
+      var av = WW.content.available, langs = [].concat(d.langs || []).filter(function (l) { return av.indexOf(l) >= 0; });
+      if (!langs.length) langs = [av[0] || 'de'];
+      var nat = d.native || 'de', lb = levelsFrom(d, langs);
+      langs.forEach(function (l) { if (!lb[l]) { var all = WW.levelsAvailable(l, nat); if (all.length) lb[l] = [all[0].wl]; } });
+      var np = S.createProfile({ name: d.name, mode: d.mode, spelling: d.spelling, perDay: parseInt(d.perDay, 10), native: nat, langs: langs, levelsBy: lb });
+      ui.adding = false; WW.setSpelling(np.spelling); go('#home'); render();
     } else if (kind === 'answer') {
       answerQuestion(d.answer || '', null);
     } else if (kind === 'search') {
@@ -378,7 +414,10 @@
     } else if (kind === 'settings') {
       p.name = (d.name || p.name).trim() || p.name; p.mode = d.mode; p.spelling = d.spelling; p.perDay = parseInt(d.perDay, 10) || 3;
       p.translations = d.translations === 'on'; p.grammar = d.grammar; p.settingsAt = Date.now();
-      var lv2 = asList(d.levels); if (lv2.length) p.levels = lv2;
+      var av2 = WW.content.available, langs2 = [].concat(d.langs || p.langs).filter(function (l) { return av2.indexOf(l) >= 0; });
+      if (langs2.length) { p.langs = langs2; if (d.native) p.native = d.native; }
+      var lb2 = levelsFrom(d, p.langs);
+      p.levelsBy = p.levelsBy || {}; Object.keys(lb2).forEach(function (l) { p.levelsBy[l] = lb2[l]; });
       S.save(); WW.setSpelling(p.spelling); render();
     }
   });
@@ -391,6 +430,12 @@
   });
   document.addEventListener('change', function (ev) {
     var el = ev.target;
+    if (el && el.name === 'langs') {
+      var form = el.closest('form');
+      if (form) Array.prototype.forEach.call(form.querySelectorAll('input[name="langs"]'), function (i) {
+        var fs = form.querySelector('.lvl-' + i.value); if (fs) fs.hidden = !i.checked;
+      });
+    }
     if (el && el.getAttribute && el.getAttribute('data-action') === 'import' && el.files && el.files[0]) {
       var rd = new FileReader();
       rd.onload = function () { try { S.importJSON(String(rd.result)); window.alert('Backup restored.'); go('#home'); } catch (e) { window.alert(e.message || 'Could not read this file.'); } };
