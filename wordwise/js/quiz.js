@@ -33,7 +33,9 @@
       var q = { id: c.id + '|' + type, cardId: c.id, type: type, kind: 'choice', prompt: {}, options: [], answers: [], feedback: {} };
 
       if (type === 'meaning') {
-        var wrong = pick(c.distractors.meanings || [], kid ? 2 : 3, rnd);
+        var seenM = {}; seenM[WW.norm(s.kid_def)] = 1; seenM[WW.norm(s.adult_def)] = 1;
+        var wrongPool = (c.distractors.meanings || []).filter(function (m) { var k = WW.norm(m); if (seenM[k]) return false; seenM[k] = 1; return true; });
+        var wrong = pick(wrongPool, kid ? 2 : 3, rnd);
         q.options = WW.shuffle([{ label: s.kid_def, correct: true }].concat(wrong.map(function (w) { return { label: w, correct: false }; })), rnd);
         q.prompt = { label: 'What does this word mean?', word: WW.wordWithArticle(c), speak: c.lemma, pos: c.pos };
         q.feedback = { answer: s.kid_def, extra: s.adult_def };
