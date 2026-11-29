@@ -50,6 +50,11 @@ This writes `batches/de/de-wl3-001.txt` and so on (plus `index.tsv`). `--content
 
 For each file: paste into a chat, save the reply as `drafts/de/<batch-id>.muse.jsonl`. **Tips:** one batch per message; start a fresh chat every 5–10 batches (long chats get sloppy); if a reply is cut off, send `Continue from the next word after "<last lemma>". Same format, only the remaining cards.`
 
+#### Trying the whole list in one go
+Use `--size 0` (all words of a level in one message) or a big size such as `--size 60`. Muse may stop part-way: when it does, type `Continue from the next word after "<last lemma>". Same format, only the remaining cards.` in the same chat and repeat. Watch quality: if later cards get thinner (missing fields, repeated phrasing) or errors rise, go back to smaller messages. Always start a **new chat** for a new list, because an old chat still contains older rules.
+
+**Getting long replies back to me or into the repo.** A reply of 20+ cards is too long for a chat message. Either save each reply as a note or Google Doc in your Drive and tell me its name (I can read it through the Drive connector), or add it as a file in the repo with GitHub's web editor (Add file → Create new file → `docs/vocab-pipeline/drafts/de/<name>.muse.jsonl`, committing to this branch).
+
 ### 5. Check and merge
 ```bash
 python3 tools/validate.py drafts/de/*.muse.jsonl --merge content --fix-prompt

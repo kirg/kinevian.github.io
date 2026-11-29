@@ -56,7 +56,7 @@ def main():
     ap.add_argument("--lang", required=True, choices=["en", "de", "fr"])
     ap.add_argument("--track", default="native", choices=["native", "learner"],
                     help="native = the learner already speaks the language; learner = learning it as a foreign language")
-    ap.add_argument("--size", type=int, default=10, help="words per message (start small!)")
+    ap.add_argument("--size", type=int, default=10, help="words per message; 0 = the whole list (per level) in one message")
     ap.add_argument("--out", help="output folder (default batches/<lang>)")
     ap.add_argument("--standalone", action="store_true", help="put the full rules at the top of every message")
     ap.add_argument("--content", help="folder with merged cards; words already in it are skipped")
@@ -119,11 +119,12 @@ def main():
     written, index = 0, []
     for wl in sorted(by_wl):
         ws = sorted(by_wl[wl], key=lambda r: (r["theme"], r["lemma"].lower()))
-        for i in range(0, len(ws), a.size):
+        step = a.size if a.size > 0 else max(1, len(ws))
+        for i in range(0, len(ws), step):
             if a.limit and written >= a.limit:
                 break
-            n = i // a.size + 1
-            grp = ws[i:i + a.size]
+            n = i // step + 1
+            grp = ws[i:i + step]
             bid = f"{a.lang}-wl{wl}-{n:03d}"
             themes = {g["theme"] for g in grp if g["theme"]}
             theme = themes.pop() if len(themes) == 1 else ("mixed" if themes else "general")

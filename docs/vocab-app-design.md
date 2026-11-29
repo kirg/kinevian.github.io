@@ -338,7 +338,7 @@ Distractors decide whether a test is real or trivial. Rules:
 6. **My words**: searchable list, filter by state/theme/week/language, word detail.
 7. **Progress**: words learned per week, mastery breakdown, test scores over time, estimated vocabulary size.
 8. **Guardian dashboard** (PIN / parent account): per child progress, level settings, assign word list/test, screen-time caps, weekly email summary.
-9. **Settings**: UI language (EN/DE/FR, independent of target language), audio speed, dyslexia-friendly font, font size, colour-blind safe article colours, notifications.
+9. **Settings**: UI language (EN/DE/FR, independent of target language), **German spelling per profile: Swiss (ss, default for this family) or standard (ß)** — content is stored with ß and shown with ss by a simple replacement; typed answers accept both, audio speed, dyslexia-friendly font, font size, colour-blind safe article colours, notifications.
 
 10. **Look up** (dictionary): search box on every main screen (see 8.1).
 11. **Sign in**: "Continue with Google", "Continue with email" (one-time code; the address is not stored), Apple later, or "Try without an account". Child profiles can link an email with parent approval (9.5).

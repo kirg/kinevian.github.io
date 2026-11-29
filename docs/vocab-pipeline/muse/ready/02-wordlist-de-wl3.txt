@@ -1,6 +1,6 @@
 This is a plain text-writing task. Do not use tools, apps, web search or memory, do not ask me questions, and add no commentary before or after the answer.
 
-I am building a vocabulary app for children and adults. Choose 90 vocabulary words for this target:
+I am building a vocabulary app for children and adults. Choose 250 vocabulary words for this target:
 
 Language: de          (en = English, de = German, fr = French)
 Track: native         (native = the learner already speaks the language and wants a richer vocabulary; learner = learning it as a foreign language)

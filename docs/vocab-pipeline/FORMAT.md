@@ -17,6 +17,9 @@ The data is stored so that **new kinds of metadata can be added later without re
 4. **Layers are independent and versioned.** Each layer has its own `version`. Fixing or improving one layer never touches the others or the core cards. Adding a layer later = one new prompt run over the existing word list.
 5. **Provenance is kept** (`meta.by`, `meta.at`, `meta.src` on layer rows, `source` on cards) so you can tell what was written by which tool and redo a weak batch. It is left out of the packs the app downloads.
 
+## German spelling (Swiss ss or standard ß)
+Cards are always stored in standard German spelling with **ß**. The app can show Swiss spelling by replacing every ß with ss when displaying text (a lossless one-way change), and accepts both spellings when checking typed answers. This is why the checker rejects Swiss "ss" in the data: converting ss back to ß is not possible without errors (Fluss vs Fuß). Do not generate Swiss text with the AI unless you never want the ß version.
+
 ## Core card (`wordwise.card/1`)
 Defined field by field in `prompts/00-setup-card-writer.md` (section 3), checked by `tools/validate.py`. Required: `id, lang, lemma, pos, wl, cefr, themes, syllables, ipa, grammar, senses, etymology, family, synonyms, antonyms, collocations, bridges, mnemonics, watch_out, distractors, cloze, image_prompt, flags`. Optional: `schema, ext, meta, review, source, emoji`, and anything starting with `x_`.
 
