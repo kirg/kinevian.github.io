@@ -47,7 +47,7 @@
   }
   function pickNew(p, n, t, exclude) {
     var ex = {}; (exclude || []).forEach(function (id) { ex[id] = 1; });
-    var unseen = WW.content.cards.filter(function (c) { return !p.introduced[c.id] && !ex[c.id]; });
+    var unseen = WW.content.cards.filter(function (c) { return !p.introduced[c.id] && !ex[c.id] && WW.inLevels(p, c); });
     if (!unseen.length) return [];
     var theme = weekTheme(t), rnd = WW.rng(p.id + WW.todayStr(t) + unseen.length + (exclude || []).length);
     var inTheme = unseen.filter(function (c) { return (c.themes || []).indexOf(theme) >= 0; });
@@ -248,15 +248,17 @@
     var c = counts(p), due = validDue(p).length;
     return V.home({
       p: p, greeting: hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening', streak: S.streak(p, t), theme: weekTheme(t),
+      levelText: (p.levels && p.levels.length === 1) ? WW.levelLabel(p.levels[0]) : '',
       today: plan.map(function (id) { return { card: WW.card(id), done: !!p.introduced[id] }; }),
       due: due, reviewMax: REVIEW_MAX[p.mode], learned: c.learned, mastered: c.mastered
     });
   }
   function wordsHTML() {
     var p = P(), f = ui.filter, rows;
-    var counts = { all: WW.content.cards.length, new: 0, learning: 0, familiar: 0, strong: 0, mastered: 0 };
-    WW.content.cards.forEach(function (c) { counts[S.status(p, c.id)]++; });
-    if (ui.query.trim()) rows = WW.search(ui.query); else rows = WW.content.cards.slice().sort(function (a, b) { return a.lemma.localeCompare(b.lemma, 'de'); }).map(function (c) { return { card: c, via: null }; });
+    var visible = WW.content.cards.filter(function (c) { return WW.inLevels(p, c) || p.introduced[c.id]; });
+    var counts = { all: visible.length, new: 0, learning: 0, familiar: 0, strong: 0, mastered: 0 };
+    visible.forEach(function (c) { counts[S.status(p, c.id)]++; });
+    if (ui.query.trim()) rows = WW.search(ui.query); else rows = visible.slice().sort(function (a, b) { return a.lemma.localeCompare(b.lemma, 'de'); }).map(function (c) { return { card: c, via: null }; });
     rows = rows.map(function (r) { r.status = S.status(p, r.card.id); return r; }).filter(function (r) { return f === 'all' || r.status === f; });
     return V.words({ query: ui.query, filter: f, counts: counts, rows: rows.slice(0, 300) });
   }
@@ -281,7 +283,7 @@
   function render() {
     if (!WW.content.loaded) { app.innerHTML = V.layout(V.loading('Loading words…')); return; }
     var p = P(), r = parseRoute(), html = '', nav = false, key;
-    if (!p || ui.adding) { app.innerHTML = V.layout(V.setup({ canCancel: !!p }), {}); document.title = 'WordWise'; return; }
+    if (!p || ui.adding) { app.innerHTML = V.layout(V.setup({ canCancel: !!p, levels: WW.levelsAvailable() }), {}); document.title = 'WordWise'; return; }
     WW.setSpelling(p.spelling);
     var s = ui.session;
     if (r.name === 'session') {
@@ -307,7 +309,7 @@
       if (r.name === 'words') html = wordsHTML();
       else if (r.name === 'tests') html = testsHTML();
       else if (r.name === 'progress') html = progressHTML();
-      else if (r.name === 'options') html = V.settings({ p: p, profiles: S.profiles(), voiceInfo: speech.info(), cardCount: WW.content.cards.length });
+      else if (r.name === 'options') html = V.settings({ p: p, levels: WW.levelsAvailable(), profiles: S.profiles(), voiceInfo: speech.info(), cardCount: WW.content.cards.length });
       else { r.name = 'home'; html = homeHTML(); }
       key = r.name;
     }
@@ -319,7 +321,8 @@
   }
 
   /* ---------- events ---------- */
-  function formData(form) { var o = {}; new FormData(form).forEach(function (v, k) { o[k] = v; }); return o; }
+  function formData(form) { var o = {}; new FormData(form).forEach(function (v, k) { o[k] = (k in o) ? [].concat(o[k], v) : v; }); return o; }
+  function asList(v) { return v == null ? [] : [].concat(v).map(Number).filter(function (n) { return n > 0; }); }
 
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-action]');
@@ -360,7 +363,8 @@
     ev.preventDefault();
     var kind = form.getAttribute('data-form'), d = formData(form), p = P();
     if (kind === 'setup') {
-      var np = S.createProfile({ name: d.name, mode: d.mode, spelling: d.spelling, perDay: parseInt(d.perDay, 10) });
+      var lv = asList(d.levels), all = WW.levelsAvailable();
+      var np = S.createProfile({ name: d.name, mode: d.mode, spelling: d.spelling, perDay: parseInt(d.perDay, 10), levels: lv.length ? lv : (all.length ? [all[0].wl] : []) });
       ui.adding = false; WW.setSpelling(np.spelling); go('#home');
     } else if (kind === 'answer') {
       answerQuestion(d.answer || '', null);
@@ -371,6 +375,7 @@
     } else if (kind === 'settings') {
       p.name = (d.name || p.name).trim() || p.name; p.mode = d.mode; p.spelling = d.spelling; p.perDay = parseInt(d.perDay, 10) || 3;
       p.translations = d.translations === 'on'; p.grammar = d.grammar;
+      var lv2 = asList(d.levels); if (lv2.length) p.levels = lv2;
       S.save(); WW.setSpelling(p.spelling); render();
     }
   });

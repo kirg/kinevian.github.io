@@ -4,10 +4,10 @@
   "card_schema": "wordwise.card/1",
   "languages": {
     "de": {
-      "cards": 250,
+      "cards": 500,
       "skipped_needs_fix": 0,
-      "bytes": 622398,
-      "bytes_gzip": 158089,
+      "bytes": 1279328,
+      "bytes_gzip": 330435,
       "layers": {}
     }
   }

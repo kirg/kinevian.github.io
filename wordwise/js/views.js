@@ -55,6 +55,14 @@
   V.loading = function (msg) { return '<div class="center-msg"><p>' + E(msg || 'Loading…') + '</p></div>'; };
 
   /* ---------- setup ---------- */
+  /* which word levels: checkboxes; `chosen` = array of wl numbers, null = first level only */
+  V.levelField = function (levels, chosen) {
+    if (levels.length < 2) return '';
+    return '<fieldset class="field"><legend>Which words?</legend>' + levels.map(function (l, i) {
+      var on = chosen && chosen.length ? chosen.indexOf(l.wl) >= 0 : (chosen === null ? i === 0 : true);
+      return '<label class="radio"><input type="checkbox" name="levels" value="' + l.wl + '"' + (on ? ' checked' : '') + '><span><b>' + E(l.label) + '</b><small>' + l.count + ' words</small></span></label>';
+    }).join('') + '</fieldset>';
+  };
   V.setup = function (o) {
     o = o || {};
     return '<section class="setup"><h1 class="title">WordWise</h1>' +
@@ -67,6 +75,7 @@
       '<fieldset class="field"><legend>German spelling</legend>' +
       '<label class="radio"><input type="radio" name="spelling" value="ch" checked><span><b>Swiss</b><small>ss instead of ß (Strasse)</small></span></label>' +
       '<label class="radio"><input type="radio" name="spelling" value="de"><span><b>Standard (Germany, Austria)</b><small>with ß (Straße)</small></span></label></fieldset>' +
+      V.levelField(o.levels || [], null) +
       '<label class="field"><span>New words per day</span><select name="perDay"><option>2</option><option selected>3</option><option>5</option><option>8</option></select></label>' +
       '<button class="btn primary big" type="submit">Start</button>' + (o.canCancel ? btn('Cancel', 'cancel-add', '', 'ghost') : '') + '</form></section>';
   };
@@ -197,7 +206,7 @@
     var p = o.p, h = '';
     h += '<header class="top"><div><p class="muted small">' + E(o.greeting) + '</p><h1 class="title">' + E(p.name) + '</h1></div>' +
       '<div class="pill streak">' + ICON.flame + ' ' + o.streak + (o.streak === 1 ? ' day' : ' days') + '</div></header>';
-    if (o.theme) h += '<p class="banner">This week\'s theme: <b>' + E(o.theme) + '</b></p>';
+    if (o.theme) h += '<p class="banner">This week\'s theme: <b>' + E(o.theme) + '</b>' + (o.levelText ? ' <span class="muted">· ' + E(o.levelText) + '</span>' : '') + '</p>';
 
     var todays = '<div class="slots">' + o.today.map(function (w) {
       return '<div class="slot ' + (w.done ? 'done' : '') + '"><span class="n">' + (w.done ? ICON.check : '?') + '</span><span class="w" lang="de">' + (w.done ? V.wordHTML(w.card) : 'new word') + '</span></div>';
@@ -358,6 +367,7 @@
       '<label class="field"><span>Name</span><input name="name" maxlength="24" value="' + E(p.name) + '"></label>' +
       '<fieldset class="field"><legend>Mode</legend>' + radio('mode', 'kid', 'Child', p.mode) + radio('mode', 'adult', 'Teen or adult', p.mode) + '</fieldset>' +
       '<fieldset class="field"><legend>German spelling</legend>' + radio('spelling', 'ch', 'Swiss (ss)', p.spelling) + radio('spelling', 'de', 'Standard (ß)', p.spelling) + '</fieldset>' +
+      V.levelField(o.levels || [], p.levels || []) +
       '<label class="field"><span>New words per day</span><select name="perDay">' + [2, 3, 5, 8].map(function (n) { return '<option' + (p.perDay === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
       '<fieldset class="field"><legend>Show English and French translations</legend>' + radio('translations', 'on', 'Yes', p.translations ? 'on' : 'off') + radio('translations', 'off', 'No', p.translations ? 'on' : 'off') + '</fieldset>' +
       '<fieldset class="field"><legend>Grammar details (case tables, verb tables)</legend>' + radio('grammar', 'simple', 'Simple', p.grammar) + radio('grammar', 'full', 'Full', p.grammar) + '</fieldset>' +

@@ -131,6 +131,18 @@
 
   WW.card = function (id) { return WW.content.byId.get(id); };
 
+  /* word levels (wl) as school grades, with the word counts in the loaded pack */
+  var GRADE = { 1: 'Grade 2', 2: 'Grade 3', 3: 'Grade 4', 4: 'Grade 5', 5: 'Grade 6', 6: 'Grade 7', 7: 'Grade 8', 8: 'Grades 9-10', 9: 'Grades 11-12', 10: 'College', 11: 'Advanced', 12: 'Expert' };
+  var AGE = { 1: '7-8', 2: '8-9', 3: '9-10', 4: '10-11', 5: '11-12', 6: '12-13', 7: '13-14', 8: '14-16', 9: '16-18' };
+  WW.levelLabel = function (wl) { return (GRADE[wl] || 'Level ' + wl) + ' words' + (AGE[wl] ? ' (age ' + AGE[wl] + ')' : ''); };
+  WW.levelsAvailable = function () {
+    var n = {};
+    WW.content.cards.forEach(function (c) { n[c.wl] = (n[c.wl] || 0) + 1; });
+    return Object.keys(n).map(Number).sort(function (a, b) { return a - b; }).map(function (wl) { return { wl: wl, label: WW.levelLabel(wl), count: n[wl] }; });
+  };
+  /* a profile sees the levels it chose (none chosen = all levels) */
+  WW.inLevels = function (p, c) { return !p.levels || !p.levels.length || p.levels.indexOf(c.wl) >= 0; };
+
   /* search by lemma, any inflected form, or English meaning. Returns [{card, via, score}] */
   WW.search = function (q) {
     var n = WW.norm(q);

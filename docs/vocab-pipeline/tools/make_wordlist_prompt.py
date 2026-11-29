@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Write ONE message that asks an agent (Muse, ...) for word lists for SEVERAL levels at once, as a CSV file.
+
+  python3 tools/make_wordlist_prompt.py --lang de --levels 4,5,7,8 --count 250 --out muse/ready/09-wordlist-de-4-5-7-8.txt
+  python3 tools/make_wordlist_prompt.py --lang de --levels 4,5 --count 400 --share-with you@example.com --out msg.txt
+
+Words already in lists/<lang>.csv are added to the "do not repeat" part automatically.
+The reply is a CSV file (lemma,pos,wl,cefr,theme,hint) that tools/make_batches.py reads directly.
+"""
+import argparse
+import csv
+from pathlib import Path
+
+LEVEL = {
+    1: ("grade 2, age 7-8", "Pre-A1", "very common everyday words a child meets in first readers"),
+    2: ("grade 3, age 8-9", "A1", "everyday words from picture books and simple school texts"),
+    3: ("grade 4, age 9-10", "A1-A2", "words from children's books and school that are not yet used confidently"),
+    4: ("grade 5, age 10-11", "A2", "richer story and school vocabulary: precise verbs, compound nouns, everyday abstract nouns"),
+    5: ("grade 6, age 11-12", "A2-B1", "words from longer texts and subject lessons; more abstract nouns, adjectives with typical endings"),
+    6: ("grade 7, age 12-13", "B1", "subject vocabulary, abstract and thinking words, words with prefixes (be-, ver-, ent-, er-)"),
+    7: ("grade 8, age 13-14", "B1-B2", "abstract nouns, academic words, formal register starts, nuanced verbs and adjectives"),
+    8: ("grades 9-10, age 14-16", "B2", "academic and formal vocabulary, nuanced and figurative words, argument and analysis words"),
+    9: ("grades 11-12, age 16-18", "B2-C1", "advanced academic, literary and abstract vocabulary"),
+}
+DEFAULT_THEMES = ("school, science, nature, animals, food, feelings, friends, family, sports, travel, technology, media, health, "
+                  "environment, history, society, thinking, arts, work, money")
+LANG_NAME = {"en": "English", "de": "German", "fr": "French"}
+
+TEMPLATE = """TASK FOR YOU AS AN AGENT. This is plain text work: do not use the web, do not ask me questions, make sensible choices and finish the whole job.
+
+I am building a vocabulary app for children and adults. Create a CSV file named `{fname}` (UTF-8) with vocabulary words for the target below.
+
+Language: {lang} ({langname})
+Track: {track}  (native = the learner already speaks the language and wants a richer vocabulary; learner = learning it as a foreign language)
+Themes (spread the words evenly across these themes within each level): {themes}
+
+How many words, per level:
+{levels_block}
+
+Which words:
+- Words a typical person at that level has met in reading or school but does not yet use confidently: not trivial (no "go", "good", "essen"), not far above the level. Each level must differ from the others: higher levels use harder words.
+- Useful in many situations. Mix parts of speech in every level: about 50% nouns, 25% verbs, 20% adjectives, 5% others (adverbs, prepositions, conjunctions).
+- Dictionary form only (infinitive for verbs, singular for nouns, masculine singular for adjectives). Give nouns WITHOUT an article.
+- No proper names, brands, abbreviations, swear words, very regional or old-fashioned words, and nothing violent, scary or adult for the levels up to WL6.
+- If a spelling has two unrelated meanings (German "Bank" = bench or bank), write it once and put the meaning to teach in "hint".
+- A word must appear only once in the whole file, and never twice with the same part of speech.
+{extra}
+Do not repeat any word from this list of words I already have ({n_excl} words):
+{excluded}
+
+File format: the first line is exactly
+lemma,pos,wl,cefr,theme,hint
+then one word per line. pos is one of noun, verb, adjective, adverb, preposition, conjunction. wl is the level number (digits only, from the table above). cefr is your estimate (A1-C2). theme is ONE lower-case English word from the themes. hint is usually empty. Put any text containing a comma in "double quotes". Sort the lines by wl.
+
+When the file is written, check it (a small Python script is fine): the header is exact, the number of words per level is as requested, no word is repeated, no lemma starts with an article, every pos is allowed, none of the words I already have appears. Fix every problem you find. Your final chat reply must be short: the number of words per level and where the file is. Do NOT paste the list into the chat. If you can save files to my Google Drive, also save a copy of `{fname}` there AND share that copy (view access) with the email address given on the LAST line of this message.
+"""
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--lang", required=True, choices=list(LANG_NAME))
+    ap.add_argument("--track", default="native", choices=["native", "learner"])
+    ap.add_argument("--levels", required=True, help="comma list of WL numbers, e.g. 4,5,7,8")
+    ap.add_argument("--count", type=int, default=250, help="words per level")
+    ap.add_argument("--themes", default=DEFAULT_THEMES)
+    ap.add_argument("--lists", help="word list CSV with words to exclude (default lists/<lang>.csv)")
+    ap.add_argument("--share-with", default="<PUT THE EMAIL ADDRESS HERE>")
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+
+    levels = [int(x) for x in a.levels.split(",")]
+    lp = Path(a.lists or f"lists/{a.lang}.csv")
+    excl = []
+    if lp.exists():
+        excl = [r["lemma"] for r in csv.DictReader(open(lp, encoding="utf-8")) if r.get("lemma")]
+    block = "\n".join(f"- WL{wl} = {LEVEL[wl][0]} (CEFR about {LEVEL[wl][1]}): {a.count} words. Typical: {LEVEL[wl][2]}." for wl in levels)
+    extra = ""
+    if a.lang == "de":
+        extra = "- For German include some separable verbs (anrufen) and common prepositions, and a few reflexive verbs where natural.\n"
+    elif a.lang == "fr":
+        extra = "- For French include some reflexive verbs (se souvenir) and common prepositions.\n"
+    fname = f"wordlist-{a.lang}-wl{'-'.join(map(str, levels))}.csv"
+    text = TEMPLATE.format(fname=fname, lang=a.lang, langname=LANG_NAME[a.lang], track=a.track, themes=a.themes, levels_block=block,
+                           extra=extra, n_excl=len(excl), excluded=", ".join(excl) if excl else "(none yet)")
+    text += "\nShare with: " + a.share_with + "\n"
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(text, encoding="utf-8")
+    print(f"wrote {a.out}: {len(levels)} levels x {a.count} = {len(levels) * a.count} words requested, {len(excl)} words excluded; Muse will create {fname}")
+
+
+if __name__ == "__main__":
+    main()

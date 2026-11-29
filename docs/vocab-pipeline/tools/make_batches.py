@@ -37,7 +37,7 @@ AGENT_TASK = """TASK FOR YOU AS AN AGENT. Create a file named `{fname}` (UTF-8, 
 How to work:
 - Work in a loop: write about 10 cards at a time and append them to the file. Keep a second file `progress.txt` listing the lemmas you have finished, so you can resume if you are interrupted. Do not use the web and do not ask me questions; make sensible choices and keep going until all {n} words are done. If you split the words across several helpers or parallel jobs, give EVERY helper the complete rules below, and check the merged file with validate.py at the end (separate chunks tend to drift from the rules).
 - When all cards are written: if you can run Python 3, run `python3 validate.py {fname}` (validate.py is attached or already in your workspace; run it exactly like that). Fix every line marked ERROR by rewriting only those cards in the file, then run it again, until it reports no errors (warnings may stay). If you cannot run Python or validate.py is missing, skip this step.
-- Your final chat reply must be short: how many cards were written, how many still have errors, and where the file(s) are. If you can save files to my Google Drive, also save a copy of `{fname}` there. Do NOT paste the cards into the chat.
+- Your final chat reply must be short: how many cards were written, how many still have errors, and where the file(s) are. If you can save files to my Google Drive, also save a copy of `{fname}` there AND share that copy (view access) with the email address given on the LAST line of this message. Do NOT paste the cards into the chat.
 
 """
 
@@ -68,7 +68,9 @@ def main():
                     help="native = the learner already speaks the language; learner = learning it as a foreign language")
     ap.add_argument("--size", type=int, default=10, help="words per message; 0 = the whole list (per level) in one message")
     ap.add_argument("--out", help="output folder (default batches/<lang>)")
+    ap.add_argument("--combine", action="store_true", help="put several levels into one message (use --size for the words per message, e.g. 500); words are listed under level headings")
     ap.add_argument("--standalone", action="store_true", help="put the full rules at the top of every message")
+    ap.add_argument("--share-with", default="<PUT THE EMAIL ADDRESS HERE>", help="agent mode: email address Muse should share the Drive copy with (not stored in the repo by default)")
     ap.add_argument("--agent", action="store_true", help="for an agent that can create files: it writes the cards to a file instead of replying in chat (implies --standalone)")
     ap.add_argument("--content", help="folder with merged cards; words already in it are skipped")
     ap.add_argument("--limit", type=int, help="only write this many messages (for a test run)")
@@ -129,6 +131,40 @@ def main():
     for r in rows:
         by_wl.setdefault(r["wl"], []).append(r)
     written, index = 0, []
+    if a.combine:
+        allrows = [r for wl in sorted(by_wl) for r in sorted(by_wl[wl], key=lambda r: (r["theme"], r["lemma"].lower()))]
+        step = a.size if a.size > 0 else max(1, len(allrows))
+        for i in range(0, len(allrows), step):
+            if a.limit and written >= a.limit:
+                break
+            grp, n = allrows[i:i + step], i // step + 1
+            bid = f"{a.lang}-mix-{n:03d}"
+            lv = sorted({g["wl"] for g in grp})
+            lines = [f"BATCH {bid}", f"Language: {a.lang}", f"Track: {a.track}",
+                     "Level: mixed. The words are grouped under level headings; use the level of the heading above each word as its wl.", "Theme: mixed"]
+            if a.lang == "en":
+                lines.append(f"English spelling: {a.english}")
+            if a.lang == "de":
+                lines.append(f"German spelling: {a.german}")
+            lines.append("Words (lemma | pos | optional sense hint):")
+            cur = None
+            for g in grp:
+                if g["wl"] != cur:
+                    cur = g["wl"]
+                    lines.append(f"== WL{cur} ({levels[cur]}) ==")
+                lines.append(f"{g['lemma']} | {g['pos']}" + (f" | {g['hint']}" if g["hint"] else ""))
+            lines += ["", "Write one card per word, in this order, following the WordWise rules." if a.agent else
+                      "Write one card per word following the WordWise rules. Reply with only one ```jsonl code block, one card per line, in this order."]
+            body = "\n".join(lines) + "\n"
+            if a.agent:
+                body = AGENT_TASK.format(fname=f"wordwise-{bid}.jsonl", n=len(grp)) + rules + "\n\n---\n\nHere is the batch:\n\n" + body + "\nShare with: " + a.share_with + "\n"
+            elif a.standalone:
+                body = PREFACE + rules + "\n\n---\n\nHere is the batch:\n\n" + body
+            (out / f"{bid}.txt").write_text(body, encoding="utf-8")
+            index.append(f"{bid}\t{len(grp)}\t" + "+".join(f"WL{x}" for x in lv))
+            written += 1
+        by_wl = {}
+
     for wl in sorted(by_wl):
         ws = sorted(by_wl[wl], key=lambda r: (r["theme"], r["lemma"].lower()))
         step = a.size if a.size > 0 else max(1, len(ws))
@@ -156,7 +192,7 @@ def main():
                               "one card per line, in this order."]
             body = "\n".join(lines) + "\n"
             if a.agent:
-                body = AGENT_TASK.format(fname=f"wordwise-{bid}.jsonl", n=len(grp)) + rules + "\n\n---\n\nHere is the batch:\n\n" + body
+                body = AGENT_TASK.format(fname=f"wordwise-{bid}.jsonl", n=len(grp)) + rules + "\n\n---\n\nHere is the batch:\n\n" + body + "\nShare with: " + a.share_with + "\n"
             elif a.standalone:
                 body = PREFACE + rules + "\n\n---\n\nHere is the batch:\n\n" + body
             (out / f"{bid}.txt").write_text(body, encoding="utf-8")

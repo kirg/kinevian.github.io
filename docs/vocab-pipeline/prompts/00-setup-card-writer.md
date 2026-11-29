@@ -54,7 +54,8 @@ collocations  up to 4 common phrases in the word's language ("neugierig auf", "b
 bridges       links to the OTHER two languages only: {"lang", "word", "type", "note"}
               type: "cognate" (same origin AND similar meaning), "false_friend" (looks similar, different meaning — note MUST say what it really means),
                     "shared_root" (related through a common root, different word: the note MUST name the common ancestor, e.g. "both from Latin pirum"; German anrufen and English call are NOT related), "literal" (the literal parts of the word explain it — note explains the parts)
-              Only real, verifiable links. Never label a word a cognate without shared origin. 0–3 bridges.
+              Only real, verifiable links. Never label a word a cognate without shared origin.
+              Two words that merely express a similar idea, or are translations of each other, are NOT related: leave the bridge out. "shared_root" is only for words with a proven common ancestor that the note names (e.g. "both from Latin pirum"); if your note has to say the words come from different sources, delete the bridge. Be sure of it or omit it: a missing bridge is fine, a false one is not. 0–3 bridges.
 mnemonics     exactly 2: [{"audience":"kid","type":...,"text":...},{"audience":"adult","type":...,"text":...}]
               type: sound | image | story | bridge | morphology. Short, memorable, clearly a memory trick (not presented as history).
 watch_out     0–3 short warnings (common mistakes, confusable words, false friends, spelling traps): in the card's own language for the native track, in English for the learner track. Concrete and useful only; leave it empty rather than pad.
@@ -76,6 +77,7 @@ flags         array of strings for anything uncertain: "check:etymology", "check
 - **de noun**: {"gender":"m|f|n","article":"der|die|das","plural": "Äpfel" or null,"genitive_sg":"Apfels","n_declension":false,
   "cases":{"nom":{"sg":"der Apfel","pl":"die Äpfel"},"acc":{"sg":"den Apfel","pl":"die Äpfel"},"dat":{"sg":"dem Apfel","pl":"den Äpfeln"},"gen":{"sg":"des Apfels","pl":"der Äpfel"}}}
   (plural-only or singular-only nouns: null for the missing number)
+  Abstract and uncountable nouns (Schwerkraft, Ärger, Vielfalt, Nachhilfe, Ernährung) have plural null: give a plural only if a native speaker would really use it.
   Genitive: masculine and neuter nouns take -s or -es in genitive_sg and in cases.gen.sg (des Pokals, des Stadions, des Hirsches, des Schiedsrichters); feminine nouns stay unchanged (der Hochzeit); n-declension nouns take -(e)n (des Neffen).
 - **de verb**: {"present_3sg":"hilft","preterite_3sg":"half","participle":"geholfen","auxiliary":"haben|sein","separable_prefix": "an" or null,"reflexive":false,"governs_case":"acc|dat|gen" or null,
   "present":{"ich":"helfe","du":"hilfst","er":"hilft","wir":"helfen","ihr":"helft","sie":"helfen"}}

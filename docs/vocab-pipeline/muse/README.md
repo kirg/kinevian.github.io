@@ -53,6 +53,13 @@ For each file: paste into a chat, save the reply as `drafts/de/<batch-id>.muse.j
 #### Agent mode (Muse writes the cards into a file)
 If your Muse app can create files and run code, use `--agent` instead of replying in chat: `python3 tools/make_batches.py lists/de.csv --lang de --size 0 --agent`. The message tells Muse to write all cards into one `.jsonl` file in chunks, keep a `progress.txt` so it can resume, run `validate.py` on its own output (upload `tools/validate.py` with the message) and fix the errors it reports. You then only need to collect the file (ask Muse to save it to your Drive, or download it and add it to `drafts/de/`). Ready-made for the German level-3 list: `muse/ready/04-cards-de-wl3-AGENT.txt` plus `muse/ready/validate.py`.
 
+#### Bigger messages: fewer prompts
+Since Muse writes to a file, one message can carry many levels:
+- **Word lists, several levels in one message** (asks for a CSV file, no reply-length limit): `python3 tools/make_wordlist_prompt.py --lang de --levels 4,5,7,8 --count 250 --out msg.txt`. Words you already have are excluded automatically.
+- **Cards, several levels in one message:** `python3 tools/make_batches.py lists/de.csv --lang de --size 500 --combine --agent --content content`. Each message holds up to 500 words under level headings and Muse writes one file. `--size 1000` works the same way.
+- **How big?** Start with 500 per message. Bigger saves prompts but costs more per failure, and later parts of a very long job tend to drift from the rules (the checker catches it). The progress file in the message lets Muse resume an interrupted run.
+- **Share line:** the generated messages end with a line `Share with: <PUT THE EMAIL ADDRESS HERE>`. Replace it with the Google account that should be able to read the file (the one connected to Claude), so Muse shares the saved file with it. The address is not stored in this repo on purpose.
+
 #### Trying the whole list in one go
 Use `--size 0` (all words of a level in one message) or a big size such as `--size 60`. Muse may stop part-way: when it does, type `Continue from the next word after "<last lemma>". Same format, only the remaining cards.` in the same chat and repeat. Watch quality: if later cards get thinner (missing fields, repeated phrasing) or errors rise, go back to smaller messages. Always start a **new chat** for a new list, because an old chat still contains older rules.
 

@@ -28,7 +28,7 @@
       var id = 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
       var p = {
         id: id, name: (o.name || 'Learner').trim() || 'Learner', mode: o.mode === 'adult' ? 'adult' : 'kid',
-        spelling: o.spelling === 'de' ? 'de' : 'ch', perDay: o.perDay || 3,
+        spelling: o.spelling === 'de' ? 'de' : 'ch', perDay: o.perDay || 3, levels: (o.levels || []).map(Number),
         translations: o.mode === 'adult', grammar: o.mode === 'adult' ? 'full' : 'simple',
         createdAt: Date.now(), cards: {}, introduced: {}, plan: {}, days: {}, tests: []
       };
