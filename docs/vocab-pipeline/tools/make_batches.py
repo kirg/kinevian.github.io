@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Turn word lists into ready-to-paste batch messages for an AI chat (Muse, ChatGPT, Gemini, Claude...).
+
+  python3 tools/make_batches.py lists/de.csv --lang de --track native --size 10 --out batches/de
+  python3 tools/make_batches.py lists/de.csv --lang de --size 10 --standalone     # each message also holds the full rules
+  python3 tools/make_batches.py lists/de.csv --lang de --size 5 --limit 1         # one small test batch first
+  python3 tools/make_batches.py lists/de.csv --lang de --content content          # skip words that already have cards
+
+List format: CSV with a header row. Columns (only lemma and pos are required):
+  lemma,pos,wl,cefr,theme,hint,keep
+Words are cleaned (articles removed, duplicates dropped, keep=n skipped) and grouped by level, so each message
+holds words of one level. Standard library only.
+"""
+import argparse
+import csv
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+POS = {"noun", "verb", "adjective", "adverb", "preposition", "conjunction", "pronoun", "interjection", "phrase"}
+POS_ALIASES = {"adj": "adjective", "adv": "adverb", "prep": "preposition", "conj": "conjunction", "pron": "pronoun",
+               "intj": "interjection", "n": "noun", "v": "verb", "substantiv": "noun", "nom": "noun", "verbe": "verb",
+               "adjectif": "adjective", "verbum": "verb", "adjektiv": "adjective"}
+ARTICLES = ("der ", "die ", "das ", "le ", "la ", "les ", "l'", "l’", "the ", "a ", "an ", "un ", "une ", "ein ", "eine ")
+NATIVE = {1: "grade 2, age 7-8", 2: "grade 3, age 8-9", 3: "grade 4, age 9-10", 4: "grade 5, age 10-11", 5: "grade 6, age 11-12",
+          6: "grade 7, age 12-13", 7: "grade 8, age 13-14", 8: "grades 9-10, age 14-16", 9: "grades 11-12, age 16-18",
+          10: "college", 11: "advanced adult", 12: "expert / literary"}
+LEARNER = {1: "Pre-A1", 2: "A1", 3: "A1+", 4: "A2", 5: "A2+", 6: "B1", 7: "B1+", 8: "B2", 9: "B2+", 10: "C1", 11: "C1+", 12: "C2"}
+PREFACE = ("This is a plain text-writing task. Do not use tools, apps, web search or memory, do not ask me questions, "
+           "and add no commentary before or after the answer.\n\n")
+
+
+def core_prompt():
+    """The rules text, taken from prompts/00-setup-card-writer.md (everything under the first ---)."""
+    text = (HERE.parent / "prompts" / "00-setup-card-writer.md").read_text(encoding="utf-8")
+    return text.partition("\n---\n")[2].strip()
+
+
+def clean_lemma(w, lang, pos):
+    w = w.strip()
+    low = w.lower()
+    for a in ARTICLES:
+        if low.startswith(a) and len(w) > len(a):
+            w = w[len(a):].strip()
+            break
+    if lang == "de" and pos == "noun" and w:
+        w = w[0].upper() + w[1:]
+    return w
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("list")
+    ap.add_argument("--lang", required=True, choices=["en", "de", "fr"])
+    ap.add_argument("--track", default="native", choices=["native", "learner"],
+                    help="native = the learner already speaks the language; learner = learning it as a foreign language")
+    ap.add_argument("--size", type=int, default=10, help="words per message (start small!)")
+    ap.add_argument("--out", help="output folder (default batches/<lang>)")
+    ap.add_argument("--standalone", action="store_true", help="put the full rules at the top of every message")
+    ap.add_argument("--content", help="folder with merged cards; words already in it are skipped")
+    ap.add_argument("--limit", type=int, help="only write this many messages (for a test run)")
+    ap.add_argument("--wl", type=int, help="level for rows without a wl column")
+    ap.add_argument("--english", default="US", choices=["US", "UK"])
+    a = ap.parse_args()
+
+    done = set()
+    if a.content and (Path(a.content) / f"{a.lang}.jsonl").exists():
+        for line in (Path(a.content) / f"{a.lang}.jsonl").read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                done.add(json.loads(line)["id"])
+
+    rows, seen, notes = [], set(), []
+    # the list may be pasted straight from a chat reply, so ignore code fences and blank lines
+    text = Path(a.list).read_text(encoding="utf-8-sig")
+    lines = [l for l in text.splitlines() if l.strip() and not l.strip().startswith("```")]
+    if True:
+        rd = csv.DictReader(lines)
+        rd.fieldnames = [h.strip().lower() for h in rd.fieldnames or []]
+        if "lemma" not in rd.fieldnames or "pos" not in rd.fieldnames:
+            sys.exit("the list needs a header row with at least: lemma,pos")
+        for n, r in enumerate(rd, 2):
+            if (r.get("keep") or "y").strip().lower().startswith("n"):
+                continue
+            pos = (r.get("pos") or "").strip().lower()
+            pos = POS_ALIASES.get(pos, pos)
+            if pos not in POS:
+                notes.append(f"line {n}: unknown pos '{r.get('pos')}' for '{r.get('lemma')}' (skipped)")
+                continue
+            lemma = clean_lemma(r.get("lemma") or "", a.lang, pos)
+            if not lemma:
+                continue
+            cid = f"{a.lang}:{lemma.lower().replace(' ', '_')}:{pos}"
+            if cid in seen:
+                notes.append(f"line {n}: duplicate '{lemma}' ({pos}) skipped")
+                continue
+            seen.add(cid)
+            if cid in done:
+                continue
+            try:
+                wl = int(r.get("wl") or a.wl or 3)
+            except ValueError:
+                wl = a.wl or 3
+            rows.append({"lemma": lemma, "pos": pos, "wl": min(12, max(1, wl)), "theme": (r.get("theme") or "").strip(),
+                         "hint": (r.get("hint") or "").strip()})
+    if not rows:
+        print("no words to do" + (" (everything is already in the content folder)" if done else ""))
+        return
+
+    out = Path(a.out or f"batches/{a.lang}")
+    out.mkdir(parents=True, exist_ok=True)
+    levels = LEARNER if a.track == "learner" else NATIVE
+    rules = core_prompt() if a.standalone else ""
+    by_wl = {}
+    for r in rows:
+        by_wl.setdefault(r["wl"], []).append(r)
+    written, index = 0, []
+    for wl in sorted(by_wl):
+        ws = sorted(by_wl[wl], key=lambda r: (r["theme"], r["lemma"].lower()))
+        for i in range(0, len(ws), a.size):
+            if a.limit and written >= a.limit:
+                break
+            n = i // a.size + 1
+            grp = ws[i:i + a.size]
+            bid = f"{a.lang}-wl{wl}-{n:03d}"
+            themes = {g["theme"] for g in grp if g["theme"]}
+            theme = themes.pop() if len(themes) == 1 else ("mixed" if themes else "general")
+            lines = [f"BATCH {bid}", f"Language: {a.lang}", f"Track: {a.track}", f"Level: WL{wl} ({levels[wl]})",
+                     f"Theme: {theme}"]
+            if a.lang == "en":
+                lines.append(f"English spelling: {a.english}")
+            lines.append("Words (lemma | pos | optional sense hint):")
+            for g in grp:
+                lines.append(f"{g['lemma']} | {g['pos']}" + (f" | {g['hint']}" if g["hint"] else ""))
+            lines += ["", "Write one card per word following the WordWise rules. Reply with only one ```jsonl code block, "
+                          "one card per line, in this order."]
+            body = "\n".join(lines) + "\n"
+            if a.standalone:
+                body = PREFACE + rules + "\n\n---\n\nHere is the batch:\n\n" + body
+            (out / f"{bid}.txt").write_text(body, encoding="utf-8")
+            index.append(f"{bid}\t{len(grp)}\t{grp[0]['lemma']}")
+            written += 1
+    (out / "index.tsv").write_text("batch\twords\tfirst_word\n" + "\n".join(index) + "\n", encoding="utf-8")
+    for x in notes[:15]:
+        print("note:", x)
+    if len(notes) > 15:
+        print(f"note: … and {len(notes) - 15} more")
+    print(f"{len(rows)} words -> {written} messages in {out}/ (see index.tsv)." +
+          (f" {len(done)} words already done were skipped." if done else ""))
+    print(f"Paste each message into the chat; save the reply as drafts/{a.lang}/<batch-id>.<tool>.jsonl, "
+          f"then: python3 tools/validate.py drafts/{a.lang}/*.jsonl --merge content --fix-prompt")
+
+
+if __name__ == "__main__":
+    main()

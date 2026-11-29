@@ -11,6 +11,11 @@ Generate word cards with the chat subscriptions you already pay for (ChatGPT Plu
 | `tools/validate.py` | Checks pasted output, writes a "fix these" message, merges good cards |
 | `samples/sample-cards.jsonl` | Two finished cards (EN *curious*, DE *Apfel*) |
 
+## Newer routes (start here)
+- **`muse/README.md`**: generate everything with a big-allowance chat subscription such as Muse: exact prompts, a calibration step, batch files made for you by `tools/make_batches.py`, and checks that catch grammar-table slips.
+- **`FORMAT.md`**: the extensible data format. Core cards stay fixed; new metadata is added later as separate **layers** (`tools/layers.py`) and merged into a `pack/` the app loads.
+- **`opendata/`**: the cheaper route that takes facts from free Wiktionary / Tatoeba data and uses AI only for the kid-friendly parts.
+
 ## Workflow (per batch of 10 words)
 1. **Draft**: in the tool's Project/Gem, send a batch from `02-draft-batch.md`. Copy the reply's code block into `drafts/<lang>/<batch-id>.<tool>.jsonl`.
 2. **Check**: `python3 tools/validate.py drafts/de/de-wl3-007.chatgpt.jsonl --fix-prompt`

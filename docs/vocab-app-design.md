@@ -584,6 +584,11 @@ At 3 words/day a child uses ~1,000 words/year, so WL 1–4 (≈1,200 words) cove
 
 ---
 
+### 10.4 Extensible content format and generating with a subscription chat AI
+Content is stored as stable-id **core cards** plus independent versioned **layers** (extra metadata such as short stories, usage notes, audio or curriculum tags), merged into a `pack/` that the app loads through a manifest and which ignores anything it does not know. New metadata can therefore be added later without regenerating cards or changing the app's core code. Details: `docs/vocab-pipeline/FORMAT.md`. A step-by-step guide to generating all content with a large-allowance chat subscription (Muse, ChatGPT, Gemini, Claude) is in `docs/vocab-pipeline/muse/README.md`; the checker verifies grammar tables (German cases vs gender/plural/genitive, French article vs gender) because the AI writes them in that route.
+
+---
+
 ## 11. AI: where it is used, and running without it
 
 ### 11.1 The app runs with no AI at run time

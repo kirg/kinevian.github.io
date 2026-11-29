@@ -26,8 +26,13 @@ REQUIRED = ["id", "lang", "lemma", "pos", "wl", "cefr", "themes", "syllables", "
             "grammar", "senses", "etymology", "family", "synonyms", "antonyms",
             "collocations", "bridges", "mnemonics", "watch_out", "distractors",
             "cloze", "image_prompt", "flags"]
-OPTIONAL = {"review", "source", "emoji", "_errors"}
+OPTIONAL = {"review", "source", "emoji", "_errors", "schema", "ext", "meta"}
 DE_ARTICLE = {"m": "der", "f": "die", "n": "das"}
+DE_CASE_ART = {"m": {"nom": "der", "acc": "den", "dat": "dem", "gen": "des"},
+               "f": {"nom": "die", "acc": "die", "dat": "der", "gen": "der"},
+               "n": {"nom": "das", "acc": "das", "dat": "dem", "gen": "des"},
+               "pl": {"nom": "die", "acc": "die", "dat": "den", "gen": "der"}}
+SCHEMA = "wordwise.card/1"
 CASES = ["nom", "acc", "dat", "gen"]
 TARGET = re.compile(r"\[\[([^\[\]]+)\]\]")
 
@@ -43,8 +48,13 @@ def check_card(c, seen):
         if k not in c:
             e.append(f"missing field '{k}'")
     for k in c:
-        if k not in REQUIRED and k not in OPTIONAL:
-            w.append(f"unknown field '{k}'")
+        # forward compatible: fields starting with x_ and anything inside "ext" are allowed
+        if k not in REQUIRED and k not in OPTIONAL and not k.startswith("x_"):
+            w.append(f"unknown field '{k}' (use x_{k} or put it in ext)")
+    if "ext" in c and not isinstance(c["ext"], dict):
+        e.append("ext must be an object")
+    if c.get("schema") not in (None, SCHEMA):
+        w.append(f"schema '{c.get('schema')}' is not {SCHEMA}")
     if e:
         return e, w
 
@@ -60,8 +70,8 @@ def check_card(c, seen):
     if c["cefr"] not in CEFR:
         e.append("cefr must be A1-C2")
     want_id = f"{lang}:{str(lemma).lower().replace(' ', '_')}:{pos}"
-    if c["id"] != want_id:
-        e.append(f"id should be '{want_id}'")
+    if c["id"] != want_id and not str(c["id"]).startswith(want_id + "~"):
+        e.append(f"id should be '{want_id}' (add ~2, ~bench… only to tell apart two different words that are spelled alike)")
     if c["id"] in seen:
         e.append("duplicate id in this file")
     seen.add(c["id"])
@@ -130,6 +140,27 @@ def check_card(c, seen):
                 e.append(f"de noun: grammar.cases.{k} needs sg and pl (null if none)")
         if gen in DE_ARTICLE and cases.get("nom", {}).get("sg") and not str(cases["nom"]["sg"]).startswith(DE_ARTICLE[gen] + " "):
             e.append("de noun: cases.nom.sg should start with its article")
+        if gen in DE_ARTICLE:
+            # the case tables must agree with the gender, the plural and the genitive (catches AI slips)
+            for k in CASES:
+                row = cases.get(k) or {}
+                sg, pl = row.get("sg"), row.get("pl")
+                if sg and not str(sg).startswith(DE_CASE_ART[gen][k] + " "):
+                    e.append(f"de noun: cases.{k}.sg should start with '{DE_CASE_ART[gen][k]}' for gender {gen}")
+                if pl and not str(pl).startswith(DE_CASE_ART["pl"][k] + " "):
+                    e.append(f"de noun: cases.{k}.pl should start with '{DE_CASE_ART['pl'][k]}'")
+            bare = lambda x: str(x).split(" ", 1)[-1] if x else ""
+            plural, nom_pl = g.get("plural"), (cases.get("nom") or {}).get("pl")
+            if bare((cases.get("nom") or {}).get("sg")) not in ("", lemma):
+                e.append("de noun: cases.nom.sg does not match the lemma")
+            if plural and nom_pl and bare(nom_pl) != plural:
+                e.append("de noun: cases.nom.pl does not match grammar.plural")
+            if plural and (cases.get("dat") or {}).get("pl"):
+                want = plural if plural.endswith(("n", "s")) else plural + "n"
+                if bare(cases["dat"]["pl"]) != want:
+                    w.append(f"de noun: dative plural is usually '{want}'")
+            if g.get("genitive_sg") and bare((cases.get("gen") or {}).get("sg")) not in ("", g["genitive_sg"]):
+                e.append("de noun: genitive_sg does not match cases.gen.sg")
     elif lang == "de" and pos == "verb":
         for k in ("present_3sg", "preterite_3sg", "participle", "auxiliary", "present"):
             if not g.get(k):
@@ -144,6 +175,13 @@ def check_card(c, seen):
             e.append("fr noun: grammar.gender must be m or f")
         if g.get("article") not in ("le", "la", "l'"):
             e.append("fr noun: grammar.article must be le, la or l'")
+        vowel = str(lemma)[:1].lower() in "aeiouéèêàâîïôûœh"
+        if g.get("article") == "l'" and not vowel:
+            e.append("fr noun: l' is only used before a vowel or mute h")
+        if g.get("article") in ("le", "la") and vowel and not g.get("h_aspire"):
+            w.append("fr noun: before a vowel the article is l' (unless h aspiré)")
+        if (g.get("article"), g.get("gender")) in (("le", "f"), ("la", "m")):
+            e.append("fr noun: article does not match gender")
     elif lang == "fr" and pos == "verb":
         if g.get("auxiliary") not in ("avoir", "être"):
             e.append("fr verb: auxiliary must be avoir or être")
@@ -243,6 +281,7 @@ def main():
                 bad_lines.append(f"{cid}: " + "; ".join(errs))
             elif not rejected:
                 c.setdefault("source", Path(f).name)
+                c.setdefault("schema", SCHEMA)
                 good.append(c)
     print(f"\n{len(good)} of {total} cards valid" + (f", {len(bad_lines)} with errors" if bad_lines else ""))
 
