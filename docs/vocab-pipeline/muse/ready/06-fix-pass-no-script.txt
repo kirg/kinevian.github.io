@@ -1,0 +1,9 @@
+FIX PASS. This is a plain agent task: work in your workspace, do not use the web, do not ask me questions.
+
+Your finished file is `wordwise-de-wl3-001.jsonl`. Keep it unchanged and work on a copy named `wordwise-de-wl3-002.jsonl`. Fix the problems below (writing a small script of your own to find them is fine):
+
+1. Cloze sentence copies an example (about 38 cards, mostly the food, sports and travel words). For each card, put the answer into the gap of each cloze sentence and compare it, ignoring upper/lower case and extra spaces, with the card's example sentences after removing their [[ ]] marks. If a cloze sentence equals an example sentence, replace that card's TWO cloze sentences with two NEW ones: a different situation and wording from all of the card's examples, kid level, in the card's language, each with exactly one gap ___ and the exact missing form as the answer.
+2. Wrong genitive (11 cards: Pokal, Punkt, Schiedsrichter, Sieg, Stadion, Torwart, Training, Turnier, Wettkampf, Wettlauf, Ausflug). Masculine and neuter nouns (that are not n-declension) take -s or -es in the genitive: des Pokals, des Stadions, des Sieges. Fix grammar.genitive_sg and cases.gen.sg ("des ...").
+3. Small corrections: set grammar.reflexive to true on the card for `melden` (it teaches "sich melden"); in English translations use US spelling (favorite, colorful) and replace "holiday camp" with "summer camp".
+
+Change nothing else. At the end check that the file still has 250 lines, every line is valid JSON, and the ids are the same as in the original. Save a copy of `wordwise-de-wl3-002.jsonl` to my Google Drive (the same place as the first file). In chat reply only with how many cards you changed for each problem; do not paste cards.
