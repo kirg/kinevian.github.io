@@ -1,0 +1,15 @@
+{
+  "layer": "my_new_layer",
+  "version": 1,
+  "description": "One sentence: what this extra metadata is and why the app wants it.",
+  "applies_to": {"min_wl": 1, "max_wl": 12, "pos": ["noun", "verb", "adjective"], "lang": ["en", "de", "fr"]},
+  "instructions": "Rules specific to this layer. Delete 'applies_to' keys you do not need.",
+  "fields": {
+    "example_text": {"type": "string", "required": true, "max_words": 30, "description": "What to write in this field."},
+    "example_choice": {"type": "string", "required": true, "enum": ["a", "b", "c"], "description": "One of a, b, c."},
+    "example_list": {"type": "string[]", "required": false, "max_items": 3, "item_max_words": 10, "description": "Up to 3 short items."},
+    "example_flag": {"type": "boolean", "required": true, "description": "true or false."},
+    "example_number": {"type": "integer", "required": false, "min": 1, "max": 5, "description": "A whole number from 1 to 5."},
+    "example_translations": {"type": "translations", "required": false, "description": "Translation into the two other languages."}
+  }
+}

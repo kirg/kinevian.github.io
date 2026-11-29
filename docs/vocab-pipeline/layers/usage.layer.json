@@ -1,0 +1,18 @@
+{
+  "layer": "usage",
+  "version": 1,
+  "description": "How the word is really used: how formal it is, how common, regional differences and typical learner mistakes.",
+  "instructions": "Be concrete and short. Notes are written in English. Use null for regional when the word is used the same everywhere. If you are not sure about a mistake, leave it out.",
+  "fields": {
+    "register": {"type": "string", "required": true, "enum": ["formal", "neutral", "informal", "slang", "literary"],
+                 "description": "How formal the word sounds in everyday use."},
+    "frequency_band": {"type": "string", "required": true, "enum": ["very_common", "common", "uncommon", "rare"],
+                       "description": "How often the word is used by native speakers."},
+    "regional": {"type": "string", "required": true, "nullable": true, "max_words": 15,
+                 "description": "Differences by region (US/UK, Germany/Austria/Switzerland, France/Belgium/Canada), or null."},
+    "when_to_use": {"type": "string", "required": true, "max_words": 25,
+                    "description": "One sentence on when a speaker picks this word."},
+    "common_mistakes": {"type": "string[]", "required": true, "min_items": 0, "max_items": 3, "item_max_words": 20,
+                        "description": "Typical mistakes learners or children make with this word (spelling, grammar, confusion with similar words)."}
+  }
+}

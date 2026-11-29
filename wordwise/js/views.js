@@ -1,0 +1,395 @@
+/* WordWise views: functions that return HTML strings. All German text goes through WW.T (applies Swiss/ß choice). */
+(function (root) {
+  'use strict';
+  var WW = root.WW = root.WW || {};
+  var E = WW.esc, T = function (s) { return WW.T(s); };
+  var V = WW.views = {};
+
+  var ICON = {
+    sound: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>',
+    back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
+    close: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    flame: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-7 1-10z"/></svg>',
+    check: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+    nav: {
+      home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+      words: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+      tests: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="m9 14 2 2 4-4"/></svg>',
+      progress: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+      options: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
+    }
+  };
+  V.ICON = ICON;
+
+  function chip(text, cls) { return '<span class="chip ' + (cls || '') + '">' + text + '</span>'; }
+  function btn(label, action, attrs, cls) {
+    return '<button type="button" class="btn ' + (cls || '') + '" data-action="' + action + '"' + (attrs || '') + '>' + label + '</button>';
+  }
+  function speakBtn(text, label, rate) {
+    return '<button type="button" class="icon-btn" data-action="speak" data-text="' + E(text) + '"' + (rate ? ' data-rate="' + rate + '"' : '') +
+      ' aria-label="' + E(label || 'Listen') + '">' + ICON.sound + '</button>';
+  }
+  function artSpan(c) {
+    var a = c.grammar && c.grammar.article;
+    return (c.pos === 'noun' && a) ? '<span class="art ' + WW.ARTICLE_CLASS[a] + '">' + E(a) + '</span> ' : '';
+  }
+  V.wordHTML = function (c) { return artSpan(c) + T(c.lemma); };
+
+  var STATUS_LABEL = { new: 'New', learning: 'Learning', familiar: 'Familiar', strong: 'Strong', mastered: 'Mastered' };
+  V.STATUS_LABEL = STATUS_LABEL;
+  function statusChip(st) { return '<span class="dot st-' + st + '" aria-hidden="true"></span><span class="sr-only">' + STATUS_LABEL[st] + '</span>'; }
+
+  /* ---------- layout ---------- */
+  V.layout = function (inner, o) {
+    o = o || {};
+    var nav = '';
+    if (o.nav) {
+      var items = [['home', 'Today'], ['words', 'Words'], ['tests', 'Tests'], ['progress', 'Progress'], ['options', 'Settings']];
+      nav = '<nav class="tabbar" aria-label="Main">' + items.map(function (it) {
+        return '<a href="#' + it[0] + '" class="tab' + (o.route === it[0] ? ' on' : '') + '"' + (o.route === it[0] ? ' aria-current="page"' : '') + '>' + ICON.nav[it[0]] + '<span>' + it[1] + '</span></a>';
+      }).join('') + '</nav>';
+    }
+    return '<div class="shell' + (o.nav ? ' has-nav' : '') + '"><main id="main" tabindex="-1">' + inner + '</main>' + nav + '</div>';
+  };
+
+  V.loading = function (msg) { return '<div class="center-msg"><p>' + E(msg || 'Loading…') + '</p></div>'; };
+
+  /* ---------- setup ---------- */
+  /* which word levels: checkboxes; `chosen` = array of wl numbers, null = first level only */
+  V.levelField = function (levels, chosen) {
+    if (levels.length < 2) return '';
+    return '<fieldset class="field"><legend>Which words?</legend>' + levels.map(function (l, i) {
+      var on = chosen && chosen.length ? chosen.indexOf(l.wl) >= 0 : (chosen === null ? i === 0 : true);
+      return '<label class="radio"><input type="checkbox" name="levels" value="' + l.wl + '"' + (on ? ' checked' : '') + '><span><b>' + E(l.label) + '</b><small>' + l.count + ' words</small></span></label>';
+    }).join('') + '</fieldset>';
+  };
+  V.setup = function (o) {
+    o = o || {};
+    return '<section class="setup"><h1 class="title">WordWise</h1>' +
+      '<p class="lead">A few new words a day, with flashcards and tests. Progress is saved on this device.</p>' +
+      '<form data-form="setup" class="card stack" autocomplete="off">' +
+      '<label class="field"><span>Name</span><input name="name" required maxlength="24" value="' + E(o.name || '') + '" placeholder="e.g. Mia"></label>' +
+      '<fieldset class="field"><legend>Who is learning?</legend>' +
+      '<label class="radio"><input type="radio" name="mode" value="kid" checked><span><b>Child</b><small>Bigger buttons, simple explanations, answers by tapping</small></span></label>' +
+      '<label class="radio"><input type="radio" name="mode" value="adult"><span><b>Teen or adult</b><small>Full details, typed answers, case tables</small></span></label></fieldset>' +
+      '<fieldset class="field"><legend>German spelling</legend>' +
+      '<label class="radio"><input type="radio" name="spelling" value="ch" checked><span><b>Swiss</b><small>ss instead of ß (Strasse)</small></span></label>' +
+      '<label class="radio"><input type="radio" name="spelling" value="de"><span><b>Standard (Germany, Austria)</b><small>with ß (Straße)</small></span></label></fieldset>' +
+      V.levelField(o.levels || [], null) +
+      '<label class="field"><span>New words per day</span><select name="perDay"><option>2</option><option selected>3</option><option>5</option><option>8</option></select></label>' +
+      '<button class="btn primary big" type="submit">Start</button>' + (o.canCancel ? btn('Cancel', 'cancel-add', '', 'ghost') : '') + '</form></section>';
+  };
+
+  /* ---------- word card ---------- */
+  function sec(title, body, cls) { return '<section class="sec ' + (cls || '') + '"><h2>' + title + '</h2>' + body + '</section>'; }
+
+  var CASE_NAMES = [['nom', 'Nominativ', 'wer? was?'], ['acc', 'Akkusativ', 'wen? was?'], ['dat', 'Dativ', 'wem?'], ['gen', 'Genitiv', 'wessen?']];
+  function boldArticle(form) {
+    if (!form) return '<span class="muted">–</span>';
+    var m = String(form).match(/^(der|die|das|den|dem|des)\s+(.*)$/);
+    return m ? '<b>' + T(m[1]) + '</b> ' + T(m[2]) : T(form);
+  }
+  var CASE_LABEL = { acc: 'accusative', dat: 'dative', gen: 'genitive', 'two-way': 'accusative or dative' };
+
+  function grammarHTML(c, o) {
+    var g = c.grammar || {}, h = '', full = o.full;
+    if (c.pos === 'noun') {
+      var genderTxt = { m: 'masculine', f: 'feminine', n: 'neuter' }[g.gender] || '';
+      h += '<p>' + (g.article ? '<span class="art ' + WW.ARTICLE_CLASS[g.article] + '">' + E(g.article) + '</span> ' : '') + '<b>' + T(c.lemma) + '</b> <span class="muted">(' + genderTxt + ')</span></p>';
+      h += '<p>Plural: ' + (g.plural ? '<b>die ' + T(g.plural) + '</b>' : '<span class="muted">no plural</span>') +
+        (g.genitive_sg ? ' · Genitive: <b>' + T(g.genitive_sg) + '</b>' : '') + '</p>';
+      if (g.n_declension) h += '<p class="note">This noun adds <b>-n / -en</b> in most cases (n-declension).</p>';
+      if (full && g.cases) {
+        h += '<table class="cases"><thead><tr><th scope="col">Case</th><th scope="col">Singular</th><th scope="col">Plural</th></tr></thead><tbody>';
+        CASE_NAMES.forEach(function (k) {
+          var r = g.cases[k[0]] || {};
+          h += '<tr><th scope="row">' + k[1] + '<small>' + k[2] + '</small></th><td lang="de">' + boldArticle(r.sg) + '</td><td lang="de">' + boldArticle(r.pl) + '</td></tr>';
+        });
+        h += '</tbody></table>';
+      }
+    } else if (c.pos === 'verb') {
+      var aux = g.auxiliary === 'sein' ? 'ist' : 'hat';
+      h += '<p><b>' + T(c.lemma) + '</b>' + (g.reflexive ? ' <span class="muted">(reflexive: sich)</span>' : '') + '</p>';
+      h += '<p>er/sie/es: <b>' + T(g.present_3sg || '') + '</b> · past: <b>' + T(g.preterite_3sg || '') + '</b> · perfect: <b>' + aux + ' ' + T(g.participle || '') + '</b></p>';
+      if (g.separable_prefix) h += '<p class="note">Separable verb: the prefix <b>' + T(g.separable_prefix) + '</b> goes to the end of the clause (ich ' + T((g.present && g.present.ich) || '') + ').</p>';
+      if (g.governs_case) h += '<p class="note">Takes the <b>' + CASE_LABEL[g.governs_case] + '</b>.</p>';
+      if (full && g.present) {
+        var P = [['ich', 'wir'], ['du', 'ihr'], ['er', 'sie']];
+        h += '<table class="cases"><thead><tr><th colspan="2" scope="colgroup">Present tense</th></tr></thead><tbody>' +
+          P.map(function (r) { return '<tr><td lang="de"><span class="muted">' + r[0] + '</span> ' + T(g.present[r[0]] || '') + '</td><td lang="de"><span class="muted">' + r[1] + '</span> ' + T(g.present[r[1]] || '') + '</td></tr>'; }).join('') + '</tbody></table>';
+      }
+    } else if (c.pos === 'adjective') {
+      h += '<p>Comparative: <b>' + T(g.comparative || '–') + '</b> · Superlative: <b>' + T(g.superlative || '–') + '</b></p>';
+    } else if (c.pos === 'preposition') {
+      h += '<p>Takes the <b>' + (CASE_LABEL[g.case] || g.case || '') + '</b>.</p>';
+    }
+    return h;
+  }
+
+  var BRIDGE_LABEL = { cognate: 'same origin', shared_root: 'shared root', literal: 'literally', false_friend: 'false friend' };
+
+  V.wordCard = function (c, o) {
+    o = o || {};
+    var g = c.grammar || {}, s = (c.senses || [])[0] || {}, kid = o.mode === 'kid', h = '';
+    var more = '';                                   // details folded away for children
+
+    /* header */
+    var chips = chip(E(WW.POS_LABEL[c.pos] || c.pos), 'pos') + chip(E(c.cefr || ''), '');
+    (c.themes || []).forEach(function (t) { chips += chip(E(t), 'theme'); });
+    h += '<header class="wc-head"><div class="chips">' + chips + '</div>' +
+      '<h1 class="wc-word" lang="de">' + V.wordHTML(c) + '</h1>' +
+      '<p class="wc-sub">' + T((c.syllables || []).join(' · ')) + '  ·  ' + E(c.ipa || '') + '</p>' +
+      '<div class="row gap"><button type="button" class="btn small" data-action="speak" data-text="' + E(c.lemma) + '">' + ICON.sound + ' Hear it</button>' +
+      '<button type="button" class="btn small ghost" data-action="speak" data-text="' + E(c.lemma) + '" data-rate="0.6">Slow</button></div></header>';
+
+    /* meaning */
+    var meaning = '<p class="def" lang="de">' + T(kid ? s.kid_def : s.adult_def) + '</p>';
+    if (!kid && s.kid_def) meaning += '<p class="muted small" lang="de">' + T(s.kid_def) + '</p>';
+    if (o.tr && s.translations) {
+      var trs = [];
+      if (s.translations.en) trs.push('English: <b>' + E(s.translations.en) + '</b>');
+      if (s.translations.fr) trs.push('Français: <b>' + E(s.translations.fr) + '</b>');
+      meaning += '<p class="tr">' + trs.join(' · ') + '</p>';
+    }
+    h += sec('Meaning', meaning);
+    if (kid && s.adult_def) more += sec('In more detail', '<p lang="de">' + T(s.adult_def) + '</p>');
+
+    /* examples */
+    h += sec('Examples', '<ul class="examples">' + (s.examples || []).map(function (e) {
+      var tr = '';
+      if (o.tr && e.translations) tr = '<div class="tr">' + [e.translations.en, e.translations.fr].filter(Boolean).map(E).join(' · ') + '</div>';
+      return '<li>' + speakBtn(WW.plainMarks(e.text), 'Listen to the sentence') + '<div><div lang="de">' + WW.hl(e.text) + '</div>' + tr + '</div></li>';
+    }).join('') + '</ul>');
+
+    /* word story */
+    var et = c.etymology || {}, story = kid ? (et.kid || '') : (et.adult || et.kid || '');
+    if (story) {
+      var roots = (et.roots || []).filter(function (r) { return r.form; }).map(function (r) {
+        return chip('<b>' + T(r.form) + '</b> ' + T(r.lang || '') + (r.meaning ? ' · ' + T(r.meaning) : ''), 'root');
+      }).join('');
+      var sure = et.confidence === 'low' ? '<p class="note">Not certain: word histories like this can be disputed.</p>' : '';
+      h += sec('Word story', '<p lang="de">' + T(story) + '</p>' + (roots ? '<div class="chips">' + roots + '</div>' : '') + sure, 'story');
+    }
+
+    /* memory tip */
+    var tip = (c.mnemonics || []).filter(function (m) { return m.audience === (kid ? 'kid' : 'adult'); })[0] || (c.mnemonics || [])[0];
+    if (tip) h += sec('Memory tip', '<p lang="de">' + T(tip.text) + '</p>', 'tip');
+
+    /* grammar: always for nouns (article, plural), case tables when "full" */
+    var gram = grammarHTML(c, o);
+    if (gram) h += sec('Grammar', gram);
+
+    /* related words */
+    var rel = '';
+    if ((c.synonyms || []).length) rel += '<p><span class="muted">Similar:</span> ' + c.synonyms.map(function (x) { return '<b>' + T(x.word) + '</b>' + (x.note ? ' <span class="muted">(' + T(x.note) + ')</span>' : ''); }).join(', ') + '</p>';
+    if ((c.antonyms || []).length) rel += '<p><span class="muted">Opposite:</span> ' + c.antonyms.map(function (x) { return '<b>' + T(x) + '</b>'; }).join(', ') + '</p>';
+    if ((c.family || []).length) rel += '<p><span class="muted">Word family:</span> ' + c.family.map(T).join(', ') + '</p>';
+    if ((c.collocations || []).length) rel += '<p><span class="muted">Often used:</span> ' + c.collocations.map(T).join(' · ') + '</p>';
+    if (rel) more += sec('Related words', rel);
+
+    /* bridges to other languages */
+    if ((c.bridges || []).length) {
+      more += sec('Other languages', '<ul class="bridges">' + c.bridges.map(function (b) {
+        return '<li><span class="lang">' + E(String(b.lang).toUpperCase()) + '</span> <b>' + E(b.word) + '</b> ' +
+          chip(E(BRIDGE_LABEL[b.type] || b.type), b.type === 'false_friend' ? 'warn' : '') + (b.note ? '<div class="muted small" lang="de">' + T(b.note) + '</div>' : '') + '</li>';
+      }).join('') + '</ul>');
+    }
+    if ((c.watch_out || []).length) more += sec('Watch out', '<ul class="plain">' + c.watch_out.map(function (w) { return '<li lang="de">' + T(w) + '</li>'; }).join('') + '</ul>', 'warnbox');
+
+    if (kid && more) h += '<details class="more"><summary>More about this word</summary>' + more + '</details>';
+    else h += more;
+    return '<article class="wordcard">' + h + '</article>';
+  };
+
+  /* ---------- home ---------- */
+  V.home = function (o) {
+    var p = o.p, h = '';
+    h += '<header class="top"><div><p class="muted small">' + E(o.greeting) + '</p><h1 class="title">' + E(p.name) + '</h1></div>' +
+      '<div class="pill streak">' + ICON.flame + ' ' + o.streak + (o.streak === 1 ? ' day' : ' days') + '</div></header>';
+    if (o.theme) h += '<p class="banner">This week\'s theme: <b>' + E(o.theme) + '</b>' + (o.levelText ? ' <span class="muted">· ' + E(o.levelText) + '</span>' : '') + '</p>';
+
+    var todays = '<div class="slots">' + o.today.map(function (w) {
+      return '<div class="slot ' + (w.done ? 'done' : '') + '"><span class="n">' + (w.done ? ICON.check : '?') + '</span><span class="w" lang="de">' + (w.done ? V.wordHTML(w.card) : 'new word') + '</span></div>';
+    }).join('') + '</div>';
+    var pending = o.today.filter(function (w) { return !w.done; }).length;
+    h += '<section class="card"><div class="row between"><h2>Today\'s words</h2><span class="muted small">' + o.today.length + ' words</span></div>' + todays +
+      (pending ? btn('Let\'s go!', 'start-learn', '', 'primary big') + '<p class="muted small center">About ' + Math.max(2, pending * 2) + ' minutes</p>'
+        : '<p class="center ok">All of today\'s words are done.</p>' + btn('Learn ' + Math.min(o.p.perDay, 3) + ' more words', 'more-words', '', 'ghost')) + '</section>';
+
+    h += '<section class="card"><div class="row between"><h2>Review</h2><span class="muted small">' + (o.due ? o.due + ' due' : 'nothing due') + '</span></div>' +
+      (o.due ? btn('Start review (' + Math.min(o.due, o.reviewMax) + ')', 'start-review', '', 'primary') : '<p class="muted">Come back later: the app brings words back just before you would forget them.</p>') + '</section>';
+
+    h += '<div class="grid2"><div class="stat"><b>' + o.learned + '</b><span>words learned</span></div><div class="stat"><b>' + o.mastered + '</b><span>mastered</span></div></div>';
+    h += '<p class="center"><a class="link" href="#tests">Take a test</a></p>';
+    return h;
+  };
+
+  /* ---------- question (shared by learn quiz, review and tests) ---------- */
+  V.progressBar = function (i, total) {
+    return '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + i + '"><i style="width:' + Math.round(i / Math.max(1, total) * 100) + '%"></i></div>';
+  };
+
+  V.question = function (o) {
+    var q = o.q, a = o.answered, kid = o.mode === 'kid', h = '';
+    h += '<header class="sess-head">' + '<a class="icon-btn" href="#home" data-action="quit" aria-label="Leave">' + ICON.close + '</a>' + V.progressBar(o.idx, o.total) +
+      '<span class="muted small">' + (o.idx + 1) + ' / ' + o.total + '</span></header>';
+    h += '<section class="q' + (kid ? ' kid' : '') + '">';
+    h += '<p class="q-tag">' + E(o.tag || WW.quiz.TYPE_LABEL[q.type] || '') + '</p>';
+    h += '<p class="q-label">' + E(q.prompt.label) + '</p>';
+    if (q.prompt.word) {
+      h += '<h1 class="q-word" lang="de">' + (q.type === 'meaning' ? V.wordHTML(WW.card(q.cardId)) : T(q.prompt.word)) + '</h1>';
+    }
+    if (q.prompt.text) h += '<p class="q-text" lang="' + (q.type === 'recall' ? 'en' : 'de') + '">' + T(q.prompt.text) + '</p>';
+    if (q.prompt.sentence) h += '<p class="q-text" lang="de">' + T(q.prompt.sentence).replace('___', '<span class="blank">' + (a ? E(WW.sp(q.feedback.answer)) : '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;') + '</span>') + '</p>';
+    if (q.prompt.speak && !o.noSpeak) h += '<p>' + speakBtn(q.prompt.speak, 'Listen') + '</p>';
+
+    if (q.kind === 'choice') {
+      h += '<div class="opts" role="group" aria-label="Answers">' + q.options.map(function (op, i) {
+        var cls = 'opt ' + (op.cls || '');
+        if (a) { if (op.correct) cls += ' ok'; else if (a.givenIndex === i) cls += ' bad'; }
+        return '<button type="button" class="' + cls + '" data-action="choose" data-i="' + i + '"' + (a ? ' disabled' : '') + '>' + T(op.label) + '</button>';
+      }).join('') + '</div>';
+    } else {
+      h += '<form data-form="answer" class="inputrow" autocomplete="off"><label class="sr-only" for="ans">Your answer</label>' +
+        '<input id="ans" name="answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ' + (a ? 'disabled value="' + E(a.given) + '"' : '') + '>' +
+        (a ? '' : '<button class="btn primary" type="submit">Check</button>') + '</form>' +
+        (q.prompt.hint && !a ? '<p class="muted small">Hint: ' + T(q.prompt.hint) + '</p>' : '');
+    }
+
+    if (a && o.showFeedback) {
+      var fb = q.feedback || {}, filled = fb.sentenceFilled;
+      h += '<div class="feedback ' + (a.correct ? 'good' : 'bad') + '" role="status"><p class="fb-head">' + (a.correct ? 'Richtig! Correct.' : 'Not quite.') + '</p>' +
+        '<p lang="de">' + (filled ? T(filled) : '<b>' + T(fb.answer) + '</b>') + '</p>' +
+        (fb.extra ? '<p class="muted small" lang="de">' + T(fb.extra) + '</p>' : '') +
+        btn('Continue', 'next', '', 'primary') + '</div>';
+    }
+    if (!a && o.allowSkip) h += '<p class="center"><button type="button" class="link" data-action="skip">Skip for now</button></p>';
+    h += '</section>';
+    return h;
+  };
+
+  /* ---------- learn flow ---------- */
+  V.learnCard = function (o) {
+    var h = '<header class="sess-head"><a class="icon-btn" href="#home" data-action="quit" aria-label="Leave">' + ICON.close + '</a>' + V.progressBar(o.i, o.total) +
+      '<span class="muted small">' + (o.i + 1) + ' of ' + o.total + '</span></header>';
+    h += V.wordCard(o.card, o);
+    h += '<div class="bottom-actions">' + btn('I already knew this', 'knew', '', 'ghost') + btn(o.last ? 'Quiz me' : 'Next word', 'next', '', 'primary') + '</div>';
+    return h;
+  };
+
+  V.summary = function (o) {
+    var h = '<section class="summary"><h1 class="title">' + E(o.title) + '</h1>';
+    if (o.stars != null) h += '<div class="stars" role="img" aria-label="' + o.stars + ' of 5 stars">' + [1, 2, 3, 4, 5].map(function (i) { return '<span class="star' + (i <= o.stars ? ' on' : '') + '">★</span>'; }).join('') + '</div>';
+    h += '<p class="lead">' + E(o.text) + '</p>';
+    if (o.list && o.list.length) {
+      h += '<section class="card"><h2>' + E(o.listTitle || 'Words') + '</h2><ul class="results">' + o.list.map(function (r) {
+        return '<li class="' + (r.correct ? 'ok' : 'bad') + '"><span class="mark" aria-hidden="true">' + (r.correct ? '✓' : '✗') + '</span><span class="sr-only">' + (r.correct ? 'Correct' : 'Wrong') + '</span>' +
+          '<span lang="de"><b>' + T(r.word) + '</b>' + (r.detail ? '<small>' + T(r.detail) + '</small>' : '') + '</span></li>';
+      }).join('') + '</ul></section>';
+    }
+    h += '<div class="bottom-actions">' + (o.extra || '') + btn('Back home', 'home', '', 'primary') + '</div></section>';
+    return h;
+  };
+
+  /* ---------- words list + lookup ---------- */
+  V.words = function (o) {
+    var h = '<header class="top"><h1 class="title">Words</h1></header>';
+    h += '<form data-form="search" class="searchbox" role="search"><label class="sr-only" for="q">Look up a word</label>' +
+      '<input id="q" type="search" name="q" value="' + E(o.query) + '" placeholder="Look up any word or form (gehst, Äpfel, apple)" autocomplete="off" autocapitalize="off" spellcheck="false"></form>';
+    h += '<div class="filters" role="group" aria-label="Filter">' + ['all', 'new', 'learning', 'familiar', 'strong', 'mastered'].map(function (f) {
+      return '<button type="button" class="fchip' + (o.filter === f ? ' on' : '') + '" data-action="filter" data-f="' + f + '" aria-pressed="' + (o.filter === f) + '">' +
+        (f === 'all' ? 'All' : STATUS_LABEL[f]) + ' <span class="cnt">' + (o.counts[f] || 0) + '</span></button>';
+    }).join('') + '</div>';
+    if (!o.rows.length) h += '<p class="muted center">' + (o.query ? 'No word found for "' + E(o.query) + '".' : 'No words here yet.') + '</p>';
+    h += '<ul class="wordlist">' + o.rows.map(function (r) {
+      var c = r.card, s = (c.senses || [])[0] || {};
+      return '<li><button type="button" class="row-btn" data-action="open-word" data-id="' + E(c.id) + '">' + statusChip(r.status) +
+        '<span class="wl-main"><b lang="de">' + V.wordHTML(c) + '</b>' + (r.via ? ' <span class="muted small">(form: ' + T(r.via) + ')</span>' : '') +
+        '<small lang="de">' + T(s.kid_def || '') + '</small></span><span class="muted small">' + STATUS_LABEL[r.status] + '</span></button></li>';
+    }).join('') + '</ul>';
+    return h;
+  };
+
+  V.wordDetail = function (o) {
+    var h = '<header class="sess-head"><a class="icon-btn" href="#words" data-action="back" aria-label="Back">' + ICON.back + '</a><span class="muted small">' + STATUS_LABEL[o.status] +
+      (o.next ? ' · next review ' + E(o.next) : '') + '</span></header>';
+    h += V.wordCard(o.card, o);
+    if (o.status === 'new') h += '<div class="bottom-actions">' + btn('Add to my words', 'introduce', ' data-id="' + E(o.card.id) + '"', 'primary') + '</div>';
+    return h;
+  };
+
+  /* ---------- tests ---------- */
+  V.tests = function (o) {
+    var h = '<header class="top"><h1 class="title">Tests</h1></header>';
+    if (o.learned < 4) {
+      h += '<section class="card"><p>Learn at least 4 words first. Then you can test yourself here.</p></section>';
+    } else {
+      var sel = function (name, val, label, extra) { return '<label class="radio sm"><input type="radio" name="' + name + '" value="' + val + '"' + (extra || '') + '><span>' + label + '</span></label>'; };
+      h += '<form data-form="test" class="card stack"><h2>Create a test</h2>' +
+        '<fieldset class="field"><legend>Which words?</legend>' +
+        sel('scope', 'week', 'This week\'s words <small>(' + o.counts.week + ')</small>', o.counts.week >= 4 ? ' checked' : ' ' + (o.counts.week ? '' : 'disabled')) +
+        sel('scope', 'all', 'All learned words <small>(' + o.counts.all + ')</small>', o.counts.week >= 4 ? '' : ' checked') +
+        sel('scope', 'weak', 'Words I miss often <small>(' + o.counts.weak + ')</small>', o.counts.weak ? '' : ' disabled') + '</fieldset>' +
+        '<fieldset class="field"><legend>How many questions?</legend><div class="row gap wrap">' + [5, 10, 15, 20, 30].map(function (n) { return sel('n', n, String(n), n === 10 ? ' checked' : ''); }).join('') + '</div></fieldset>' +
+        '<button class="btn primary big" type="submit">Start test</button></form>';
+    }
+    if (o.history.length) {
+      h += '<section class="card"><h2>Past tests</h2><ul class="results">' + o.history.map(function (t) {
+        var pct = Math.round(t.correct / t.total * 100);
+        return '<li class="' + (pct >= 80 ? 'ok' : pct >= 60 ? '' : 'bad') + '"><span class="mark">' + pct + '%</span><span><b>' + E(t.label) + '</b><small>' + E(t.date) + ' · ' + t.correct + ' of ' + t.total + '</small></span></li>';
+      }).join('') + '</ul></section>';
+    }
+    return h;
+  };
+
+  /* ---------- progress ---------- */
+  V.progress = function (o) {
+    var h = '<header class="top"><h1 class="title">Progress</h1></header>';
+    h += '<div class="grid3"><div class="stat"><b>' + o.learned + '</b><span>words learned</span></div><div class="stat"><b>' + o.mastered + '</b><span>mastered</span></div><div class="stat"><b>' + o.streak + '</b><span>day streak</span></div></div>';
+    var total = Math.max(1, o.learned);
+    h += '<section class="card"><h2>How strong are your words?</h2><div class="stack-bar" role="img" aria-label="' + ['learning', 'familiar', 'strong', 'mastered'].map(function (s) { return STATUS_LABEL[s] + ' ' + (o.by[s] || 0); }).join(', ') + '">' +
+      ['learning', 'familiar', 'strong', 'mastered'].map(function (s) { return '<i class="st-' + s + '" style="flex:' + (o.by[s] || 0) + '"></i>'; }).join('') + '</div>' +
+      '<ul class="legend">' + ['learning', 'familiar', 'strong', 'mastered'].map(function (s) { return '<li><span class="dot st-' + s + '"></span>' + STATUS_LABEL[s] + ' · ' + (o.by[s] || 0) + '</li>'; }).join('') + '</ul></section>';
+    var max = Math.max.apply(null, o.days.map(function (d) { return d.n; }).concat([1]));
+    h += '<section class="card"><h2>Answers per day</h2><div class="chart" role="img" aria-label="Answers in the last 14 days">' + o.days.map(function (d) {
+      return '<div class="col"><i style="height:' + Math.round(d.n / max * 100) + '%"></i><span>' + E(d.label) + '</span></div>';
+    }).join('') + '</div></section>';
+    h += '<p class="muted center small">' + o.accuracy + '</p>';
+    return h;
+  };
+
+  /* ---------- settings ---------- */
+  V.settings = function (o) {
+    var p = o.p;
+    var radio = function (name, val, label, cur) { return '<label class="radio sm"><input type="radio" name="' + name + '" value="' + val + '"' + (cur === val ? ' checked' : '') + '><span>' + label + '</span></label>'; };
+    var h = '<header class="top"><h1 class="title">Settings</h1></header>';
+    h += '<form data-form="settings" class="card stack">' +
+      '<label class="field"><span>Name</span><input name="name" maxlength="24" value="' + E(p.name) + '"></label>' +
+      '<fieldset class="field"><legend>Mode</legend>' + radio('mode', 'kid', 'Child', p.mode) + radio('mode', 'adult', 'Teen or adult', p.mode) + '</fieldset>' +
+      '<fieldset class="field"><legend>German spelling</legend>' + radio('spelling', 'ch', 'Swiss (ss)', p.spelling) + radio('spelling', 'de', 'Standard (ß)', p.spelling) + '</fieldset>' +
+      V.levelField(o.levels || [], p.levels || []) +
+      '<label class="field"><span>New words per day</span><select name="perDay">' + [2, 3, 5, 8].map(function (n) { return '<option' + (p.perDay === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
+      '<fieldset class="field"><legend>Show English and French translations</legend>' + radio('translations', 'on', 'Yes', p.translations ? 'on' : 'off') + radio('translations', 'off', 'No', p.translations ? 'on' : 'off') + '</fieldset>' +
+      '<fieldset class="field"><legend>Grammar details (case tables, verb tables)</legend>' + radio('grammar', 'simple', 'Simple', p.grammar) + radio('grammar', 'full', 'Full', p.grammar) + '</fieldset>' +
+      '<button class="btn primary" type="submit">Save</button></form>';
+    h += '<section class="card stack"><h2>Profiles</h2><ul class="plain">' + o.profiles.map(function (x) {
+      return '<li class="row between"><span>' + E(x.name) + (x.id === p.id ? ' <span class="muted small">(current)</span>' : '') + '</span>' + (x.id === p.id ? '' : btn('Switch', 'switch-profile', ' data-id="' + E(x.id) + '"', 'small ghost')) + '</li>';
+    }).join('') + '</ul>' + btn('Add a profile', 'add-profile', '', 'ghost') + '</section>';
+    var sy = o.sync || {}, acct;
+    if (!sy.configured) acct = '<p class="muted small">Not set up yet: progress stays on this device. See <code>docs/firebase-setup.md</code> in the repository to turn on Google sign-in and sync between devices.</p>';
+    else if (!sy.signedIn) acct = '<p class="muted small">Sign in so progress is saved online and follows each child from phone to tablet. We do not store your email address.</p>' + btn('Sign in with Google', 'sync-signin', sy.ready ? '' : ' disabled', 'primary');
+    else acct = '<p>Signed in with Google. Progress syncs automatically.</p><p class="muted small">' + (sy.busy ? 'Syncing…' : sy.last ? 'Last synced ' + E(new Date(sy.last).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : 'Not synced yet') + '</p>' +
+      '<div class="row gap wrap">' + btn('Sync now', 'sync-now', sy.busy ? ' disabled' : '', 'ghost') + btn('Sign out', 'sync-signout', '', 'ghost') + '</div>';
+    if (sy.error) acct += '<p class="note" role="alert">' + E(sy.error) + '</p>';
+    h += '<section class="card stack"><h2>Account and sync</h2>' + acct + '</section>';
+    h += '<section class="card stack"><h2>Backup</h2><p class="muted small">Progress is saved on this device only. Download a backup to move it to another device. Google sign-in and online sync are coming next.</p>' +
+      btn('Download backup', 'export', '', 'ghost') + '<label class="btn ghost filebtn">Restore backup<input type="file" accept="application/json,.json" data-action="import" hidden></label></section>';
+    h += '<section class="card stack"><h2>Sound</h2>' + btn(ICON.sound + ' Test the voice', 'speak', ' data-text="Guten Tag! Das ist ein Test."', 'ghost') +
+      '<p class="muted small" id="voice-info">' + E(o.voiceInfo || '') + '</p></section>';
+    h += '<section class="card stack"><h2>Danger zone</h2>' + btn('Delete this profile', 'delete-profile', '', 'ghost danger') + '</section>';
+    h += '<p class="muted small center">WordWise prototype · ' + E(o.cardCount) + ' German words, written with AI and checked by scripts</p>';
+    return h;
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = V;
+})(typeof window !== 'undefined' ? window : globalThis);

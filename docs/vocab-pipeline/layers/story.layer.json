@@ -1,0 +1,15 @@
+{
+  "layer": "story",
+  "version": 1,
+  "description": "A tiny story that uses the word naturally, so a child meets it in context, plus one simple question about it.",
+  "applies_to": {"max_wl": 6},
+  "instructions": "Write the story in the card's own language. Use only words easier than the target word for a child at the given wl. Mark every use of the target word (any inflected form) with [[ ]]. Warm, gentle, a little funny; no scary or sad events.",
+  "fields": {
+    "story": {"type": "string", "required": true, "max_words": 60, "marked": "some",
+              "description": "3-4 short sentences that use the target word at least once, in the card's own language."},
+    "question": {"type": "string", "required": true, "max_words": 15,
+                 "description": "One simple question about the story that can be answered from it, in the card's own language."},
+    "story_translations": {"type": "translations", "required": true,
+                           "description": "The story translated into the two other languages (keep the [[ ]] marks off in translations)."}
+  }
+}
