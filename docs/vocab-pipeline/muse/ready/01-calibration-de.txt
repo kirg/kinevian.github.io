@@ -33,6 +33,7 @@ senses        1–2 senses for WL ≤ 4, at most 3 otherwise; most common first;
   examples      exactly 3 for the first sense, 1–2 for others. Each: {"text": "...", "audience": "kid"|"adult", "translations": {two other langs}}
                 Put the target word (any inflected form) inside [[ ]] exactly once: "Ich esse einen [[Apfel]]."
                 Separable German verbs (anrufen, einladen): mark the verb form AND the separated prefix, so exactly twice: "Mama [[ruft]] Oma heute Abend [[an]]." (A separable verb in the participle or at the end of the clause is one word: "Er hat [[angerufen]]." = once.)
+                Vary the sentences: different settings, people and sentence openings from card to card. At most about 1 in 10 examples may start with "Im Buch" or "In der".
                 Example 1: everyday, kid level. Example 2: school or story context. Example 3: a question or sentence addressed to the learner ("you"/"du"/"tu").
                 Length: ≤ 12 words for WL ≤ 4, ≤ 20 words otherwise.
 etymology     {"kid": ≤ 2 short sentences, "adult": 1–3 sentences, "roots": [{"form","lang","meaning"}], "confidence": "high"|"medium"|"low"}
@@ -51,7 +52,7 @@ mnemonics     exactly 2: [{"audience":"kid","type":...,"text":...},{"audience":"
 watch_out     0–3 short warnings (common mistakes, confusable words, false friends, spelling traps): in the card's own language for the native track, in English for the learner track. Concrete and useful only; leave it empty rather than pad.
 distractors   {"meanings": 3 plausible WRONG kid-level definitions in the word's language,
                "words": 3 other real words of the same pos and similar level, NOT synonyms of the target}
-cloze         exactly 2 NEW sentences (not the examples) with the target replaced by exactly ONE gap "___": [{"sentence","answer"}] (answer = the exact missing form). For a separable German verb blank only one word (use the participle or the infinitive: "Gestern hat Sam seine Lehrerin ___." → "angerufen"), never two gaps.
+cloze         exactly 2 NEW sentences (not the examples) with the target replaced by exactly ONE gap "___": [{"sentence","answer"}] (answer = the exact missing form). A cloze sentence must never repeat one of the card's example sentences, not even with a different gap. For a separable German verb blank only one word (use the participle or the infinitive: "Gestern hat Sam seine Lehrerin ___." → "angerufen"), never two gaps.
 image_prompt  one sentence describing a simple, friendly illustration for the first sense (no text in image), or null for words that cannot be pictured
 flags         array of strings for anything uncertain: "check:etymology", "check:ipa", "check:grammar", "check:level", "check:bridge", or [] if none
 ```
@@ -67,6 +68,7 @@ flags         array of strings for anything uncertain: "check:etymology", "check
 - **de noun**: {"gender":"m|f|n","article":"der|die|das","plural": "Äpfel" or null,"genitive_sg":"Apfels","n_declension":false,
   "cases":{"nom":{"sg":"der Apfel","pl":"die Äpfel"},"acc":{"sg":"den Apfel","pl":"die Äpfel"},"dat":{"sg":"dem Apfel","pl":"den Äpfeln"},"gen":{"sg":"des Apfels","pl":"der Äpfel"}}}
   (plural-only or singular-only nouns: null for the missing number)
+  Genitive: masculine and neuter nouns take -s or -es in genitive_sg and in cases.gen.sg (des Pokals, des Stadions, des Hirsches, des Schiedsrichters); feminine nouns stay unchanged (der Hochzeit); n-declension nouns take -(e)n (des Neffen).
 - **de verb**: {"present_3sg":"hilft","preterite_3sg":"half","participle":"geholfen","auxiliary":"haben|sein","separable_prefix": "an" or null,"reflexive":false,"governs_case":"acc|dat|gen" or null,
   "present":{"ich":"helfe","du":"hilfst","er":"hilft","wir":"helfen","ihr":"helft","sie":"helfen"}}
 - **de adjective**: {"comparative":"größer","superlative":"am größten"}  **de preposition**: {"case":"acc|dat|gen|two-way"}
