@@ -108,3 +108,12 @@ These forms will later be checked against dictionary data, so be exact; if unsur
 "distractors":{"meanings":["Feeling very tired.","Very angry about something.","Afraid of the dark."],"words":["gentle","brave","noisy"]},
 "cloze":[{"sentence":"The ___ puppy sniffed every corner of the room.","answer":"curious"},{"sentence":"I am ___ about what is inside the box.","answer":"curious"}],
 "image_prompt":"A kitten peeking into an open cardboard box, soft colours.","flags":[]}
+
+## 7. Learner track (when the batch header says "Track: learner" and names a "Base language")
+The learner is learning this language as a foreign language; the base language is the learner's own language (for example de).
+- `translations[<base language>]` is the most important field: the single most common everyday equivalent in the base language (nouns with their article: "das Pferd").
+- `kid_def` and `adult_def` explain the word in the word's OWN language with very simple, very common words (A1/A2 vocabulary, short sentences), even for higher levels. Never use the word itself.
+- Example sentences are in the word's own language at the CEFR level of the batch: Pre-A1/A1 at most 7 words, A2 at most 10, B1 at most 14; everyday topics (school, family, food, hobbies, travel). Their translations into the base language must be natural.
+- Write `watch_out`, `mnemonics`, the `note` of bridges and synonyms, and the `etymology` texts in the BASE language, addressed to a learner (the target-language words themselves stay in the target language). A mnemonic should connect the target word with the base language or with a picture.
+- Bridges to the base language matter most: real cognates and false friends for a speaker of the base language (e.g. English "gift" vs German "Gift").
+- Grammar fields exactly as in section 5 (French: gender, article, plural, present-tense table, auxiliary; English: plural, past forms, comparatives).

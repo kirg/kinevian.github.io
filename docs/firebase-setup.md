@@ -2,13 +2,15 @@
 
 WordWise works without this: progress is then saved on one device. With it, a family signs in with Google once and every child's progress follows them to other devices. The app stores only a random account id, never your email address.
 
+> **Do not set up Firebase Hosting or App Hosting.** WordWise stays on GitHub Pages (kinevian.com). From Firebase you only need two things: **Authentication** (Google sign-in) and **Firestore Database**. The console now has an AI helper that may suggest Hosting: ignore that. Click through the steps below in the console yourself; you do not need to paste this guide into the helper.
+
 ## 1. Create the Firebase project
 1. Open https://console.firebase.google.com and sign in with the Google account you want to own the data.
 2. **Create a project**, name it e.g. `wordwise-family`. Google Analytics: switch it **off**.
 3. You stay on the free "Spark" plan. Nothing here needs a credit card.
 
 ## 2. Register the web app
-1. In the project overview click the **`</>` (Web)** icon, name it `wordwise`. Do **not** tick "Firebase Hosting".
+1. In the project overview click the **`</>` (Web)** icon, name it `wordwise`. If it asks about Firebase Hosting, leave it **unticked** / skip it.
 2. Firebase shows a block of code with `firebaseConfig = { apiKey: "...", authDomain: "...", projectId: "...", appId: "..." ... }`. Keep this window open or copy those values.
 
 ## 3. Turn on Google sign-in

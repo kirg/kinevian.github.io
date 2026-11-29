@@ -75,6 +75,7 @@ def main():
     ap.add_argument("--content", help="folder with merged cards; words already in it are skipped")
     ap.add_argument("--limit", type=int, help="only write this many messages (for a test run)")
     ap.add_argument("--wl", type=int, help="level for rows without a wl column")
+    ap.add_argument("--base", default="de", choices=["en", "de", "fr"], help="learner track: the learner's own language (translations and notes are written in it)")
     ap.add_argument("--english", default="US", choices=["US", "UK"])
     ap.add_argument("--german", default="DE", choices=["DE", "CH"], help="German spelling: DE = ß (Germany/Austria), CH = Swiss ss")
     a = ap.parse_args()
@@ -140,7 +141,7 @@ def main():
             grp, n = allrows[i:i + step], i // step + 1
             bid = f"{a.lang}-mix-{n:03d}"
             lv = sorted({g["wl"] for g in grp})
-            lines = [f"BATCH {bid}", f"Language: {a.lang}", f"Track: {a.track}",
+            lines = [f"BATCH {bid}", f"Language: {a.lang}", f"Track: {a.track}"] + ([f"Base language: {a.base}"] if a.track == "learner" else []) + [
                      "Level: mixed. The words are grouped under level headings; use the level of the heading above each word as its wl.", "Theme: mixed"]
             if a.lang == "en":
                 lines.append(f"English spelling: {a.english}")
@@ -176,8 +177,8 @@ def main():
             bid = f"{a.lang}-wl{wl}-{n:03d}"
             themes = {g["theme"] for g in grp if g["theme"]}
             theme = themes.pop() if len(themes) == 1 else ("mixed" if themes else "general")
-            lines = [f"BATCH {bid}", f"Language: {a.lang}", f"Track: {a.track}", f"Level: WL{wl} ({levels[wl]})",
-                     f"Theme: {theme}"]
+            lines = [f"BATCH {bid}", f"Language: {a.lang}", f"Track: {a.track}"] + ([f"Base language: {a.base}"] if a.track == "learner" else []) + [
+                     f"Level: WL{wl} ({levels[wl]})", f"Theme: {theme}"]
             if a.lang == "en":
                 lines.append(f"English spelling: {a.english}")
             if a.lang == "de":
