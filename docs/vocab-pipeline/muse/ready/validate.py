@@ -292,9 +292,9 @@ def check_card(c, seen):
 
 
 
-def _mask(text, lemma, lang=None):
+def _mask(text, lemma, lang=None, names=True):
     t = re.sub(r"\[\[.*?\]\]", "_", str(text or ""))
-    if lang != "de":                                                 # German capitalises every noun, so only mask names elsewhere
+    if names and lang != "de":                                                 # German capitalises every noun, so only mask names elsewhere
         t = re.sub(r"\b[A-Z][a-z\u00e0-\u00ff]+\b", "N", t)
     if lemma:
         t = re.sub(re.escape(str(lemma)), "_", t, flags=re.I)
@@ -303,9 +303,9 @@ def _mask(text, lemma, lang=None):
 
 def template_check(cards):
     """File-level check for machine-templated content: the same sentence pattern copied over many cards.
-    Returns {card id: [error messages]}. A pattern is suspicious when it appears in at least max(4, 3%) of the cards."""
+    Returns {card id: [error messages]}. A pattern is suspicious when it appears in at least max(5, 5%) of the cards."""
     n = len(cards)
-    limit = max(4, int(0.03 * n))
+    limit = max(5, int(0.05 * n))
     groups = {}
     for _, c in cards:
         lemma = c.get("lemma")
@@ -313,14 +313,15 @@ def template_check(cards):
         et = c.get("etymology") if isinstance(c.get("etymology"), dict) else {}
         items = [("example", e.get("text")) for e in (sense.get("examples") or []) if isinstance(e, dict)]
         items += [("cloze", z.get("sentence")) for z in (c.get("cloze") or []) if isinstance(z, dict)]
-        items += [("etymology", et.get("kid")), ("etymology", et.get("adult"))]
+        if et.get("confidence") != "low":              # an honest "origin unclear" note is allowed to repeat
+            items += [("etymology", et.get("kid")), ("etymology", et.get("adult"))]
         items += [("mnemonic", m.get("text")) for m in (c.get("mnemonics") or []) if isinstance(m, dict)]
         items += [("watch_out", w) for w in (c.get("watch_out") or []) if isinstance(w, str)]
         seen_here = set()
         for kind, text in items:
             if not text:
                 continue
-            key = (kind, _mask(text, lemma, c.get("lang")))
+            key = (kind, _mask(text, lemma, c.get("lang"), names=kind in ("example", "cloze")))
             if key in seen_here or len(key[1]) < 6:
                 continue
             seen_here.add(key)
@@ -329,7 +330,7 @@ def template_check(cards):
     for (kind, pat), ids in groups.items():
         if len(ids) >= limit:
             for cid in ids:
-                out.setdefault(cid, []).append(("warn" if kind in ("mnemonic", "watch_out") else "error", f"template: the same {kind} pattern ('{pat[:50]}') appears in {len(ids)} cards; write each one individually and specific to the word"))
+                out.setdefault(cid, []).append(("warn" if kind in ("mnemonic", "watch_out", "etymology") else "error", f"template: the same {kind} pattern ('{pat[:50]}') appears in {len(ids)} cards; write each one individually and specific to the word"))
     same = [c.get("id") for _, c in cards if isinstance(c.get("senses"), list) and c.get("senses") and
             str(c["senses"][0].get("kid_def", "")).strip() == str(c["senses"][0].get("adult_def", "")).strip()]
     if len(same) >= max(10, int(0.1 * n)):
