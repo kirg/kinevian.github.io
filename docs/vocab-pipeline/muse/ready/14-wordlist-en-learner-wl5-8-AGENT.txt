@@ -1,0 +1,34 @@
+TASK FOR YOU AS AN AGENT. This is plain text work: do not use the web, do not ask me questions, make sensible choices and finish the whole job.
+
+I am building a vocabulary app for children and adults. Create a CSV file named `wordlist-en-wl5-6-7-8.csv` (UTF-8) with vocabulary words for the target below.
+
+Language: en (English)
+Track: learner  (native = the learner already speaks the language and wants a richer vocabulary; learner = learning it as a foreign language)
+Base language (the learners' own language): de
+Themes (spread the words evenly across these themes within each level): greetings, family, friends, school, home, food, drinks, clothes, body, animals, weather, time, numbers, colours, hobbies, sports, travel, town, shopping, health, feelings, nature, technology
+
+How many words, per level:
+- WL5 = CEFR A2+: 250 words. Typical: words for longer simple texts and conversations: experiences, stories, simple reasons.
+- WL6 = CEFR B1: 250 words. Typical: independent-user vocabulary: work, media, society, abstract ideas in simple form.
+- WL7 = CEFR B1+: 250 words. Typical: more abstract and precise vocabulary, connectors, common idioms.
+- WL8 = CEFR B2: 250 words. Typical: academic and nuanced vocabulary.
+
+Which words:
+- Words a typical person at that level has met in reading or school but does not yet use confidently: not trivial (no "go", "good", "essen"), not far above the level. Each level must differ from the others: higher levels use harder words.
+- Useful in many situations. Mix parts of speech in every level: about 50% nouns, 25% verbs, 20% adjectives, 5% others (adverbs, prepositions, conjunctions).
+- Dictionary form only (infinitive for verbs, singular for nouns, masculine singular for adjectives). Give nouns WITHOUT an article.
+- No proper names, brands, abbreviations, swear words, very regional or old-fashioned words, and nothing violent, scary or adult for the levels up to WL6.
+- If a spelling has two unrelated meanings (German "Bank" = bench or bank), write it once and put the meaning to teach in "hint".
+- A word must appear only once in the whole file, and never twice with the same part of speech.
+- The learners speak German and are learning English as a foreign language (like school lessons or a language course). Choose the most frequent and most useful words first, the kind of words found in beginner and intermediate course books and exams for that level. Include some words that are false friends or cognates for a speaker of the learners' language.
+
+Do not repeat any word from this list of words I already have (0 words):
+(none yet)
+
+File format: the first line is exactly
+lemma,pos,wl,cefr,theme,hint
+then one word per line. pos is one of noun, verb, adjective, adverb, preposition, conjunction. wl is the level number (digits only, from the table above). cefr is your estimate (A1-C2). theme is ONE lower-case English word from the themes. hint is usually empty. Put any text containing a comma in "double quotes". Sort the lines by wl.
+
+When the file is written, check it (a small Python script is fine): the header is exact, the number of words per level is as requested, no word is repeated, no lemma starts with an article, every pos is allowed, none of the words I already have appears. Fix every problem you find. Your final chat reply must be short: the number of words per level and where the file is. Do NOT paste the list into the chat. If you can save files to my Google Drive, also save a copy of `wordlist-en-wl5-6-7-8.csv` there AND share that copy (view access) with the email address given on the LAST line of this message.
+
+Share with: <PUT THE EMAIL ADDRESS HERE>
