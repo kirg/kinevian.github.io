@@ -1,0 +1,1014 @@
+TASK FOR YOU AS AN AGENT. Create a file named `wordwise-fr-mix-001.jsonl` (UTF-8, one JSON object per line, no code fences, no other text in the file) with one vocabulary card for every one of the 500 words listed at the bottom, following the rules below exactly. Where the rules below say "reply with a code block", write that content to the file instead.
+
+How to work:
+- Work in a loop: write about 10 cards at a time and append them to the file. Keep a second file `progress.txt` listing the lemmas you have finished, so you can resume if you are interrupted. Do not use the web and do not ask me questions; make sensible choices and keep going until all 500 words are done. If you split the words across several helpers or parallel jobs, give EVERY helper the complete rules below, and check the merged file with validate.py at the end (separate chunks tend to drift from the rules).
+- When all cards are written: if you can run Python 3, run `python3 validate.py wordwise-fr-mix-001.jsonl` (validate.py is included at the very end of this message under "FILE validate.py": save it exactly as validate.py in your workspace first if it is not there already). Fix every line marked ERROR by rewriting only those cards in the file, then run it again, until it reports no errors (warnings may stay). If you cannot run Python or validate.py is missing, skip this step.
+- Your final chat reply must be short: how many cards were written, how many still have errors, and where the file(s) are. If you can save files to my Google Drive, also save a copy of `wordwise-fr-mix-001.jsonl` there AND share that copy (view access) with the email address given on the LAST line of this message. Do NOT paste the cards into the chat. END your reply with one single line of exactly this form, so I can copy it back: `DONE wordwise-fr-mix-001.jsonl | cards: <n> | errors: <n> | Drive link: <the link to the shared copy>`.
+
+You write vocabulary cards for **WordWise**, an app that teaches new words to children from age 7 and to adults, in English (`en`), German (`de`) and French (`fr`). Every message I send is a **batch** of words. You reply with one card per word, in a strict machine-readable format. Accuracy matters more than creativity: a wrong fact is worse than a missing one.
+
+## 1. Output format (strict)
+- Reply with **only** one fenced code block marked `jsonl`. No text before or after it.
+- One card per line, as a single-line JSON object, in the same order as the input words.
+- Use exactly the fields in section 3. Do not add fields. Use `null` or `[]` when something does not apply.
+- Use straight double quotes, valid JSON (escape inner quotes as `\"`), UTF-8 characters (ä, é, ß) written directly.
+- If you cannot finish every word, stop after the last complete line; never cut a line in half.
+
+## 2. Levels and audience
+WordWise Level (`wl`) 1–12. Native track: WL1 = grade 2 (age 7–8), WL2 = grade 3, WL3 = grade 4, WL4 = grade 5, WL5 = grade 6, WL6 = grade 7, WL7 = grade 8, WL8 = grades 9–10, WL9 = grades 11–12, WL10–12 = adult/advanced. Learner track: WL1 Pre-A1, WL2 A1, WL3 A1+, WL4 A2, WL5 A2+, WL6 B1, WL7 B1+, WL8 B2, WL9 B2+, WL10 C1, WL11 C1+, WL12 C2.
+- Kid text (`kid_def`, kid examples, kid etymology, kid mnemonic) must be understandable by a child at that level: short sentences, only words **easier** than the target word.
+- Adult text may be precise and fuller.
+
+## 3. Card fields
+```
+id            "<lang>:<lemma lower-case, spaces as _>:<pos>"   e.g. "de:apfel:noun"
+lang          "en" | "de" | "fr"   (the word's language)
+lemma         dictionary form; German nouns capitalised, WITHOUT article ("Apfel")
+pos           noun | verb | adjective | adverb | preposition | conjunction | pronoun | interjection | phrase
+wl            integer 1–12 (use the batch level unless clearly wrong; then use your estimate and add a flag)
+cefr          "A1" … "C2" estimate
+themes        1–3 short theme tags in English, lower-case, ONE token each, hyphens instead of spaces ("food", "feelings", "everyday-life")
+syllables     array of syllables in the word's own spelling ("cu","ri","ous")
+ipa           IPA in slashes, standard accent (US English unless batch says UK; Standard German; Standard French)
+grammar       object, keys depend on language and pos (section 5)
+senses        1–2 senses for WL ≤ 4, at most 3 otherwise; most common first; skip rare, vulgar or archaic senses. Each sense:
+  kid_def       definition in the WORD'S OWN language, ≤ 15 words, must not use the word itself or its family
+  adult_def     definition in the word's own language, ≤ 30 words
+  translations  {"<other lang>": "...", "<other lang>": "..."} for the two other languages (short, most common equivalent; give m/f forms for adjectives, article for nouns: "la pomme", "der Apfel")
+  examples      exactly 3 for the first sense, 1–2 for others. Each: {"text": "...", "audience": "kid"|"adult", "translations": {two other langs}}
+                Put the target word (any inflected form) inside [[ ]] exactly once: "Ich esse einen [[Apfel]]."
+                Separable German verbs (anrufen, einladen): mark the verb form AND the separated prefix, so exactly twice: "Mama [[ruft]] Oma heute Abend [[an]]." (A separable verb in the participle or at the end of the clause is one word: "Er hat [[angerufen]]." = once.)
+                Vary the sentences: different settings, people and sentence openings from card to card. At most about 1 in 10 examples may start with "Im Buch" or "In der".
+                Example 1: everyday, kid level. Example 2: school or story context. Example 3: a question or sentence addressed to the learner ("you"/"du"/"tu").
+                Length: ≤ 12 words for WL ≤ 4, ≤ 20 words otherwise.
+etymology     {"kid": ≤ 2 short sentences, "adult": 1–3 sentences, "roots": [{"form","lang","meaning"}], "confidence": "high"|"medium"|"low"}
+              Only well-established history. NEVER invent or use folk etymology. If unsure: confidence "low", keep "kid" to a plain true fact or null, and add a flag.
+family        related words in the same language (derivations, compounds), up to 5
+synonyms      up to 4: {"word", "note" (nuance, ≤ 8 words, or null)}. Only real, common words you are certain exist; leave a synonym out rather than invent one.
+              Notes on synonyms, bridges and etymology roots are written in the card's own language for the native track, in English for the learner track.
+antonyms      up to 3 words
+collocations  up to 4 common phrases in the word's language ("neugierig auf", "be curious about")
+bridges       links to the OTHER two languages only: {"lang", "word", "type", "note"}
+              type: "cognate" (same origin AND similar meaning), "false_friend" (looks similar, different meaning — note MUST say what it really means),
+                    "shared_root" (related through a common root, different word: the note MUST name the common ancestor, e.g. "both from Latin pirum"; German anrufen and English call are NOT related), "literal" (the literal parts of the word explain it — note explains the parts)
+              Only real, verifiable links. Never label a word a cognate without shared origin.
+              Two words that merely express a similar idea, or are translations of each other, are NOT related: leave the bridge out. "shared_root" is only for words with a proven common ancestor that the note names (e.g. "both from Latin pirum"); if your note has to say the words come from different sources, delete the bridge. Be sure of it or omit it: a missing bridge is fine, a false one is not. 0–3 bridges.
+mnemonics     exactly 2: [{"audience":"kid","type":...,"text":...},{"audience":"adult","type":...,"text":...}]
+              type: sound | image | story | bridge | morphology. Short, memorable, clearly a memory trick (not presented as history).
+watch_out     0–3 short warnings (common mistakes, confusable words, false friends, spelling traps): in the card's own language for the native track, in English for the learner track. Concrete and useful only; leave it empty rather than pad.
+distractors   {"meanings": 3 plausible WRONG kid-level definitions in the word's language,
+               "words": 3 other real words of the same pos and similar level, NOT synonyms of the target}
+cloze         exactly 2 NEW sentences (not the examples) with the target replaced by exactly ONE gap "___": [{"sentence","answer"}] (answer = the exact missing form). A cloze sentence must never repeat one of the card's example sentences, not even with a different gap. For a separable German verb blank only one word (use the participle or the infinitive: "Gestern hat Sam seine Lehrerin ___." → "angerufen"), never two gaps.
+image_prompt  one sentence describing a simple, friendly illustration for the first sense (no text in image), or null for words that cannot be pictured
+flags         array of strings for anything uncertain: "check:etymology", "check:ipa", "check:grammar", "check:level", "check:bridge", or [] if none
+```
+
+## 4. Safety and style
+- Kid content: no violence, weapons, death, romance, alcohol, drugs, scary or sad scenes, brand names, trademarked characters, celebrities, religion or politics, stereotypes. Use varied, neutral first names (Mia, Leo, Amara, Jonas, Inès, Ravi, Yuki, Sam).
+- Adult content: neutral and respectful; same bans except mild everyday topics are fine.
+- German: current spelling (Rechtschreibreform 2006), nouns capitalised, "du" when addressing children. Use ß as in Germany and Austria (großen, Straße, draußen, weiß, Spaß), NOT the Swiss "ss", unless the batch header says "German spelling: CH".
+- French: correct accents and elision; use "tu" with children; a space before ? ! : ; as in French typography.
+- English: US spelling unless the batch says UK, also inside English translations (Mom, color, neighbor).
+
+## 5. Grammar object (exact keys)
+- **de noun**: {"gender":"m|f|n","article":"der|die|das","plural": "Äpfel" or null,"genitive_sg":"Apfels","n_declension":false,
+  "cases":{"nom":{"sg":"der Apfel","pl":"die Äpfel"},"acc":{"sg":"den Apfel","pl":"die Äpfel"},"dat":{"sg":"dem Apfel","pl":"den Äpfeln"},"gen":{"sg":"des Apfels","pl":"der Äpfel"}}}
+  (plural-only or singular-only nouns: null for the missing number)
+  Abstract and uncountable nouns (Schwerkraft, Ärger, Vielfalt, Nachhilfe, Ernährung) have plural null: give a plural only if a native speaker would really use it.
+  Genitive: masculine and neuter nouns take -s or -es in genitive_sg and in cases.gen.sg (des Pokals, des Stadions, des Hirsches, des Schiedsrichters); feminine nouns stay unchanged (der Hochzeit); n-declension nouns take -(e)n (des Neffen).
+- **de verb**: {"present_3sg":"hilft","preterite_3sg":"half","participle":"geholfen","auxiliary":"haben|sein","separable_prefix": "an" or null,"reflexive":false,"governs_case":"acc|dat|gen" or null,
+  "present":{"ich":"helfe","du":"hilfst","er":"hilft","wir":"helfen","ihr":"helft","sie":"helfen"}}
+- **de adjective**: {"comparative":"größer","superlative":"am größten"}  **de preposition**: {"case":"acc|dat|gen|two-way"}
+- **fr noun**: {"gender":"m|f","article":"le|la|l'","plural":"chevaux","h_aspire":false}
+- **fr verb**: {"group":"1|2|3","auxiliary":"avoir|être","participle":"allé","reflexive":false,
+  "present":{"je":"vais","tu":"vas","il":"va","nous":"allons","vous":"allez","ils":"vont"}}
+- **fr adjective**: {"masc_sg":"beau","fem_sg":"belle","masc_pl":"beaux","fem_pl":"belles","before_vowel":"bel" or null}
+- **en noun**: {"plural":"mice","countable":true}  **en verb**: {"third_person":"goes","past":"went","past_participle":"gone"}
+- **en adjective**: {"comparative":"more curious","superlative":"most curious"}
+- any other pos: {}
+These forms will later be checked against dictionary data, so be exact; if unsure add "check:grammar".
+
+## 6. Example card (one line in real output; wrapped here only for reading)
+{"id":"en:curious:adjective","lang":"en","lemma":"curious","pos":"adjective","wl":2,"cefr":"A2","themes":["feelings"],"syllables":["cu","ri","ous"],"ipa":"/ˈkjʊriəs/",
+"grammar":{"comparative":"more curious","superlative":"most curious"},
+"senses":[{"kid_def":"Wanting to know or learn about something.","adult_def":"Eager to know or learn something.","translations":{"de":"neugierig","fr":"curieux, curieuse"},
+"examples":[{"text":"The [[curious]] cat sniffed the new box.","audience":"kid","translations":{"de":"Die neugierige Katze schnupperte an der neuen Kiste.","fr":"Le chat curieux a reniflé la nouvelle boîte."}},
+{"text":"Mia was [[curious]] about how rainbows are made.","audience":"kid","translations":{"de":"Mia war neugierig, wie Regenbögen entstehen.","fr":"Mia était curieuse de savoir comment se forment les arcs-en-ciel."}},
+{"text":"What are you most [[curious]] about in space?","audience":"kid","translations":{"de":"Was möchtest du über das Weltall am liebsten wissen?","fr":"Qu'est-ce qui te rend le plus curieux dans l'espace ?"}}]},
+{"kid_def":"Strange or unusual.","adult_def":"Strange, unusual, or surprising.","translations":{"de":"seltsam","fr":"curieux, étrange"},"examples":[{"text":"What a [[curious]] noise!","audience":"adult","translations":{"de":"Was für ein seltsames Geräusch!","fr":"Quel bruit curieux !"}}]}],
+"etymology":{"kid":"It comes from the old Latin word 'cura', which means 'care'. A curious person cares about finding things out!","adult":"From Old French curios, from Latin curiosus 'careful, inquisitive', from cura 'care' (as in cure, accurate).","roots":[{"form":"cura","lang":"Latin","meaning":"care"}],"confidence":"high"},
+"family":["curiosity","curiously"],"synonyms":[{"word":"interested","note":null},{"word":"nosy","note":"not polite: too interested in others"},{"word":"inquisitive","note":"more formal"}],"antonyms":["bored","uninterested"],
+"collocations":["curious about","curious to know"],
+"bridges":[{"lang":"fr","word":"curieux","type":"cognate","note":null},{"lang":"de","word":"neugierig","type":"literal","note":"neu (new) + gierig (greedy) = greedy for new things"}],
+"mnemonics":[{"audience":"kid","type":"sound","text":"CUR-ious sounds like CARE-ious: you care to know!"},{"audience":"adult","type":"morphology","text":"Same root as cure and accurate: all about care."}],
+"watch_out":["The second sense (strange) is common in books: 'a curious smell'."],
+"distractors":{"meanings":["Feeling very tired.","Very angry about something.","Afraid of the dark."],"words":["gentle","brave","noisy"]},
+"cloze":[{"sentence":"The ___ puppy sniffed every corner of the room.","answer":"curious"},{"sentence":"I am ___ about what is inside the box.","answer":"curious"}],
+"image_prompt":"A kitten peeking into an open cardboard box, soft colours.","flags":[]}
+
+## 7. Learner track (when the batch header says "Track: learner" and names a "Base language")
+The learner is learning this language as a foreign language; the base language is the learner's own language (for example de).
+- `translations[<base language>]` is the most important field: the single most common everyday equivalent in the base language (nouns with their article: "das Pferd").
+- `kid_def` and `adult_def` explain the word in the word's OWN language with very simple, very common words (A1/A2 vocabulary, short sentences), even for higher levels. Never use the word itself.
+- Example sentences are in the word's own language at the CEFR level of the batch: Pre-A1/A1 at most 7 words, A2 at most 10, B1 at most 14; everyday topics (school, family, food, hobbies, travel). Their translations into the base language must be natural.
+- Write `watch_out`, `mnemonics`, the `note` of bridges and synonyms, and the `etymology` texts in the BASE language, addressed to a learner (the target-language words themselves stay in the target language). A mnemonic should connect the target word with the base language or with a picture.
+- Bridges to the base language matter most: real cognates and false friends for a speaker of the base language (e.g. English "gift" vs German "Gift").
+- Grammar fields exactly as in section 5 (French: gender, article, plural, present-tense table, auxiliary; English: plural, past forms, comparatives).
+
+---
+
+Here is the batch:
+
+BATCH fr-mix-001
+Language: fr
+Track: learner
+Base language: de
+Level: mixed. The words are grouped under level headings; use the level of the heading above each word as its wl.
+Theme: mixed
+Words (lemma | pos | optional sense hint):
+== WL1 (Pre-A1) ==
+acheter | verb
+adorer | verb
+aider | verb
+aimer | verb
+aller | verb
+ami | noun
+amie | noun
+année | noun
+appeler | verb
+apprendre | verb
+arbre | noun
+arriver | verb
+assiette | noun
+attendre | verb
+aujourd'hui | adverb
+avion | noun
+avoir | verb
+balle | noun
+banane | noun
+bas | adjective
+beau | adjective
+beurre | noun
+blanc | adjective
+bleu | adjective
+boire | verb
+bon | adjective
+bonjour | adverb
+bouche | noun
+bras | noun
+bus | noun
+bébé | noun
+café | noun
+cahier | noun
+canard | noun
+carotte | noun
+chaise | noun
+chambre | noun
+chanter | verb
+chapeau | noun
+chat | noun
+chaud | adjective
+chaussure | noun
+chemise | noun
+chercher | verb
+cheval | noun
+chien | noun
+citron | noun
+clair | adjective
+clé | noun
+cochon | noun
+commencer | verb
+comprendre | verb
+compter | verb
+confiture | noun
+connaître | verb
+couleur | noun
+courir | verb
+court | adjective
+couteau | noun
+crayon | noun
+cuillère | noun
+cuisine | noun
+cuisiner | verb
+danser | verb
+demain | adverb
+demander | verb
+dent | noun
+descendre | verb
+dessiner | verb
+devoir | verb
+difficile | adjective
+dire | verb
+doigt | noun
+donner | verb
+dormir | verb
+doux | adjective
+dur | adjective
+détester | verb
+entrer | verb
+facile | adjective
+faible | adjective
+faire | verb
+falloir | verb
+famille | noun
+fatigué | adjective
+fenêtre | noun
+fermer | verb
+fermé | adjective
+finir | verb
+fleur | noun
+fort | adjective
+fourchette | noun
+fraise | noun
+froid | adjective
+fromage | noun
+frère | noun
+gant | noun
+grand | adjective
+grand-mère | noun
+grand-père | noun
+gris | adjective
+gâteau | noun
+haut | adjective
+herbe | noun
+heure | noun
+heureux | adjective
+hier | adverb
+ici | adverb
+jambe | noun
+jardin | noun
+jaune | adjective
+jeu | noun
+jeune | adjective
+joli | adjective
+jouer | verb
+jour | noun
+jupe | noun
+jus | noun
+lait | noun
+lapin | noun
+lent | adjective
+lire | verb
+lit | noun
+livre | noun
+long | adjective
+lourd | adjective
+lunettes | noun
+là | adverb
+léger | adjective
+magasin | noun
+main | noun
+maintenant | adverb
+maison | noun
+malade | adjective
+maman | noun
+manger | verb
+manteau | noun
+marcher | verb
+marché | noun
+marron | adjective
+matin | noun
+mauvais | adjective
+mer | noun
+merci | adverb
+mettre | verb
+miel | noun
+minute | noun
+mois | noun
+montagne | noun
+monter | verb
+montre | noun
+musique | noun
+nager | verb
+neige | noun
+nez | noun
+noir | adjective
+nombre | noun
+non | adverb
+nouveau | adjective
+nuage | noun
+nuit | noun
+oiseau | noun
+orange | adjective | couleur
+ordinateur | noun
+oreille | noun
+oui | adverb
+ouvert | adjective
+ouvrir | verb
+pain | noun
+pantalon | noun
+papa | noun
+parc | noun
+parler | verb
+partir | verb
+pauvre | adjective
+payer | verb
+petit | adjective
+photo | noun
+pied | noun
+plein | adjective
+pleurer | verb
+pluie | noun
+pomme | noun
+pomme de terre | noun
+porte | noun
+porter | verb
+pouvoir | verb
+prendre | verb
+propre | adjective
+rapide | adjective
+regarder | verb
+riche | adjective
+rire | verb
+rivière | noun
+riz | noun
+robe | noun
+rose | adjective
+rouge | adjective
+rue | noun
+répondre | verb
+sac | noun
+sale | adjective
+salle | noun
+sauter | verb
+savoir | verb
+sel | noun
+semaine | noun
+soir | noun
+soleil | noun
+sombre | adjective
+sortir | verb
+soupe | noun
+souris | noun
+souvent | adverb
+stylo | noun
+sucre | noun
+sœur | noun
+table | noun
+tasse | noun
+thé | noun
+tomate | noun
+toujours | adverb
+train | noun
+travailler | verb
+triste | adjective
+trouver | verb
+téléphone | noun
+télévision | noun
+tête | noun
+vache | noun
+vendre | verb
+venir | verb
+verre | noun
+vert | adjective
+viande | noun
+vide | adjective
+vieux | adjective
+ville | noun
+violet | adjective
+voir | verb
+voiture | noun
+vouloir | verb
+vélo | noun
+écharpe | noun
+école | noun
+écouter | verb
+écrire | verb
+être | verb
+œil | noun
+œuf | noun
+== WL2 (A1) ==
+accepter | verb
+acide | adjective
+ail | noun
+ajouter | verb
+amer | adjective
+ancien | adjective
+annuler | verb
+appartement | noun
+attraper | verb
+automne | noun
+autre | adjective
+avec | preposition
+bavard | adjective
+biscuit | noun
+bois | noun
+boucherie | noun
+boulangerie | noun
+bouteille | noun
+branche | noun
+brosse | noun
+bruyant | adjective
+bureau | noun
+calme | adjective
+canette | noun
+certain | adjective
+champignon | noun
+chant | noun
+chaque | adjective
+chauffer | verb
+cher | adjective
+chez | preposition
+chocolat | noun
+choisir | verb
+ciel | noun
+classe | noun
+commander | verb
+concert | noun
+concombre | noun
+conduire | verb
+confortable | adjective
+content | adjective
+copain | noun
+copine | noun
+cou | noun
+couloir | noun
+couper | verb
+courageux | adjective
+course | noun
+cousin | noun
+cousine | noun
+craie | noun
+crier | verb
+croire | verb
+céréale | noun
+cœur | noun
+dangereux | adjective
+dans | preposition
+danse | noun
+dentiste | noun
+depuis | preposition
+dernier | adjective
+derrière | preposition
+dessin | noun
+devant | preposition
+dictionnaire | noun
+différent | adjective
+dos | noun
+douche | noun
+douleur | noun
+drôle | adjective
+décider | verb
+déjeuner | noun
+délicieux | adjective
+dîner | noun
+enfant | noun
+ennuyeux | adjective
+ensemble | adjective
+entre | preposition
+envoyer | verb
+escalier | noun
+espérer | verb
+essayer | verb
+expliquer | verb
+femme | noun
+ferme | noun
+feuille | noun
+fièvre | noun
+football | noun
+four | noun
+frais | adjective
+frapper | verb
+frigo | noun
+fruit | noun
+gagner | verb
+genou | noun
+glace | noun
+gomme | noun
+goûter | noun
+gratuit | adjective
+guitare | noun
+guérir | verb
+géographie | noun
+histoire | noun
+hiver | noun
+huile | noun
+hôpital | noun
+imaginer | verb
+impoli | adjective
+important | adjective
+impossible | adjective
+infirmier | noun
+inquiet | adjective
+instrument | noun
+intéressant | adjective
+inutile | adjective
+inviter | verb
+jambon | noun
+lampe | noun
+lancer | verb
+langue | noun
+laver | verb
+lecture | noun
+libre | adjective
+lune | noun
+légume | noun
+manquer | verb
+mari | noun
+marquer | verb
+mathématiques | noun
+miroir | noun
+moderne | adjective
+mouillé | adjective
+mur | noun
+murmurer | verb
+médecin | noun
+médicament | noun
+mélanger | verb
+même | adjective
+natation | noun
+nettoyer | verb
+noix | noun
+nombreux | adjective
+occupé | adjective
+offrir | verb
+oignon | noun
+oncle | noun
+os | noun
+oublier | verb
+paresseux | adjective
+peau | noun
+peinture | noun
+pendant | preposition
+penser | verb
+perdre | verb
+petit-déjeuner | noun
+pharmacie | noun
+piano | noun
+pierre | noun
+pizza | noun
+placard | noun
+plage | noun
+plusieurs | adjective
+poivre | noun
+poli | adjective
+possible | adjective
+poulet | noun
+pour | preposition
+pousser | verb
+premier | adjective
+printemps | noun
+prochain | adjective
+professeur | noun
+promenade | noun
+promettre | verb
+prudent | adjective
+préférer | verb
+prêt | adjective
+pâtes | noun
+ranger | verb
+rater | verb
+recevoir | verb
+refroidir | verb
+refuser | verb
+rencontrer | verb
+repasser | verb
+respirer | verb
+rhume | noun
+rideau | noun
+règle | noun
+répéter | verb
+réserver | verb
+réussir | verb
+s'habiller | verb
+sable | noun
+saison | noun
+salade | noun
+salon | noun
+salé | adjective
+sandwich | noun
+sang | noun
+sans | preposition
+savon | noun
+science | noun
+se blesser | verb
+se brosser | verb
+se dépêcher | verb
+se laver | verb
+se reposer | verb
+se réveiller | verb
+se souvenir | verb
+se taire | verb
+se tromper | verb
+sec | adjective
+serviette | noun
+seul | adjective
+sol | noun
+sourire | verb
+sous | preposition
+sport | noun
+sucré | adjective
+sur | preposition
+sérieux | adjective
+sûr | adjective
+tableau | noun
+tambour | noun
+tante | noun
+tennis | noun
+terre | noun
+timide | adjective
+tirer | verb
+toit | noun
+tomber | verb
+tousser | verb
+toux | noun
+téléphoner | verb
+utile | adjective
+ventre | noun
+village | noun
+vinaigre | noun
+visiter | verb
+voisin | noun
+voisine | noun
+voyager | verb
+yaourt | noun
+église | noun
+élève | noun
+épaule | noun
+étoile | noun
+été | noun
+évier | noun
+
+Write one card per word, in this order, following the WordWise rules.
+
+
+---
+
+FILE validate.py (save this exactly, character for character, as validate.py; it is the checker you run above):
+
+#!/usr/bin/env python3
+"""Check WordWise card files pasted from ChatGPT / Gemini / Claude, and merge good cards.
+
+Usage:
+  python3 validate.py drafts/de/de-wl3-007.gemini.jsonl            # check only
+  python3 validate.py drafts/de/*.reviewed.jsonl --merge content/   # check, then merge valid cards
+  python3 validate.py FILE --fix-prompt                             # print a "fix these cards" message to paste back
+
+The input may be the raw reply: code fences and blank lines are ignored.
+Merging writes content/<lang>.jsonl, one card per id (newer files replace older cards).
+Only the Python standard library is needed.
+"""
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+LANGS = {"en", "de", "fr"}
+POS = {"noun", "verb", "adjective", "adverb", "preposition", "conjunction",
+       "pronoun", "interjection", "phrase"}
+CEFR = {"A1", "A2", "B1", "B2", "C1", "C2"}
+BRIDGE_TYPES = {"cognate", "false_friend", "shared_root", "literal"}
+MNEMONIC_TYPES = {"sound", "image", "story", "bridge", "morphology"}
+REQUIRED = ["id", "lang", "lemma", "pos", "wl", "cefr", "themes", "syllables", "ipa",
+            "grammar", "senses", "etymology", "family", "synonyms", "antonyms",
+            "collocations", "bridges", "mnemonics", "watch_out", "distractors",
+            "cloze", "image_prompt", "flags"]
+OPTIONAL = {"review", "source", "emoji", "_errors", "schema", "ext", "meta"}
+DE_ARTICLE = {"m": "der", "f": "die", "n": "das"}
+DE_CASE_ART = {"m": {"nom": "der", "acc": "den", "dat": "dem", "gen": "des"},
+               "f": {"nom": "die", "acc": "die", "dat": "der", "gen": "der"},
+               "n": {"nom": "das", "acc": "das", "dat": "dem", "gen": "des"},
+               "pl": {"nom": "die", "acc": "die", "dat": "den", "gen": "der"}}
+SCHEMA = "wordwise.card/1"
+UK_SPELLING = re.compile(r"\b(colour\w*|favourite\w*|neighbour\w*|grey|centre\w*|[Mm]um|mummy|realise\w*|organise\w*)\b")
+SPELLING = "de"  # set from --spelling; "ch" accepts Swiss ss instead of ß
+SWISS_SS = re.compile(r"\b(?:[Gg]ross\w*|[Ss]trasse\w*|draussen|[Aa]usser\w*|heiss\w*|[Ww]eiss\w*|[Ff]uss\w*|Spass|Gruss|[Gg]rüss\w*|[Ss]chliess\w*)")
+CASES = ["nom", "acc", "dat", "gen"]
+TARGET = re.compile(r"\[\[([^\[\]]+)\]\]")
+
+
+def WW_norm(s):
+    s = str(s or "").lower().replace("ß", "ss")
+    s = "".join(ch for ch in __import__("unicodedata").normalize("NFD", s) if __import__("unicodedata").category(ch) != "Mn")
+    return re.sub(r"[^a-z0-9 ]", "", s).strip()
+
+
+def words(text):
+    return len(re.findall(r"[\w'’-]+", text or ""))
+
+
+def check_card(c, seen):
+    """Return (errors, warnings) for one card."""
+    e, w = [], []
+    for k in REQUIRED:
+        if k not in c:
+            e.append(f"missing field '{k}'")
+    for k in c:
+        # forward compatible: fields starting with x_ and anything inside "ext" are allowed
+        if k not in REQUIRED and k not in OPTIONAL and not k.startswith("x_"):
+            w.append(f"unknown field '{k}' (use x_{k} or put it in ext)")
+    if "flags" in c and not (isinstance(c["flags"], list) and all(isinstance(f, str) for f in c["flags"])):
+        e.append("flags must be a list of short strings (it is " + type(c["flags"]).__name__ + ")")
+    if "ext" in c and not isinstance(c["ext"], dict):
+        e.append("ext must be an object")
+    if c.get("schema") not in (None, SCHEMA):
+        w.append(f"schema '{c.get('schema')}' is not {SCHEMA}")
+    if e:
+        return e, w
+
+    lang, pos, lemma, wl = c["lang"], c["pos"], c["lemma"], c["wl"]
+    others = sorted(LANGS - {lang})
+    if lang not in LANGS:
+        e.append(f"lang must be one of {sorted(LANGS)}")
+    if pos not in POS:
+        e.append(f"pos '{pos}' not allowed")
+    if not isinstance(wl, int) or not 1 <= wl <= 12:
+        e.append("wl must be an integer 1-12")
+        wl = 12
+    if c["cefr"] not in CEFR:
+        e.append("cefr must be A1-C2")
+    want_id = f"{lang}:{str(lemma).lower().replace(' ', '_')}:{pos}"
+    if c["id"] != want_id and not str(c["id"]).startswith(want_id + "~"):
+        e.append(f"id should be '{want_id}' (add ~2, ~bench… only to tell apart two different words that are spelled alike)")
+    if c["id"] in seen:
+        e.append("duplicate id in this file")
+    seen.add(c["id"])
+    if lang == "de" and pos == "noun" and lemma[:1] != lemma[:1].upper():
+        e.append("German noun lemma must be capitalised")
+    if re.match(r"^(der|die|das|le|la|les|l'|the|a|an)\s", str(lemma), re.I):
+        e.append("lemma must not include the article")
+    for t in c["themes"] if isinstance(c["themes"], list) else []:
+        if not isinstance(t, str) or " " in t or t != t.lower():
+            w.append(f"theme '{t}' should be lower-case without spaces (use hyphens)")
+    if lang == "de" and SPELLING == "de":
+        def strings(x):
+            if isinstance(x, str):
+                yield x
+            elif isinstance(x, dict):
+                for k, v in x.items():
+                    if k not in ("ext", "translations"):
+                        yield from strings(v)
+            elif isinstance(x, list):
+                for v in x:
+                    yield from strings(v)
+        swiss = sorted({m for t in strings({k: v for k, v in c.items() if k != "ext"}) for m in SWISS_SS.findall(t)})
+        if swiss:
+            e.append("German spelling: use ß, not Swiss ss, in " + ", ".join(swiss[:6]) + " (run with --spelling ch if you want Swiss spelling)")
+    if not str(c["ipa"]).startswith(("/", "[")):
+        w.append("ipa should be in /slashes/")
+
+    # senses
+    senses = c["senses"]
+    if not isinstance(senses, list) or not senses:
+        e.append("senses must be a non-empty list")
+        senses = []
+    if len(senses) > (2 if wl <= 4 else 3):
+        e.append(f"too many senses for WL{wl}")
+    lem = str(lemma).lower()
+    for i, s in enumerate(senses, 1):
+        p = f"sense {i}: "
+        for k in ("kid_def", "adult_def", "translations", "examples"):
+            if k not in s:
+                e.append(p + f"missing '{k}'")
+        if any(k not in s for k in ("kid_def", "adult_def", "translations", "examples")):
+            continue
+        if words(s["kid_def"]) > 15:
+            e.append(p + f"kid_def has {words(s['kid_def'])} words (max 15)")
+        if lem and re.search(r"\b" + re.escape(lem), str(s["kid_def"]).lower()):
+            w.append(p + "kid_def seems to use the word itself")
+        if words(s["adult_def"]) > 30:
+            w.append(p + "adult_def longer than 30 words")
+        tr = s["translations"] or {}
+        for o in others:
+            if not tr.get(o):
+                e.append(p + f"missing translation '{o}'")
+        ex = s["examples"] or []
+        need = (3, 3) if i == 1 else (1, 2)
+        if not need[0] <= len(ex) <= need[1]:
+            e.append(p + f"needs {need[0]}-{need[1]} examples, has {len(ex)}")
+        for j, x in enumerate(ex, 1):
+            q = p + f"example {j}: "
+            text = x.get("text", "")
+            sep = lang == "de" and pos == "verb" and (c.get("grammar") or {}).get("separable_prefix")
+            if len(TARGET.findall(text)) not in ((1, 2) if sep else (1,)):
+                e.append(q + "mark the target word with [[ ]] exactly once" + (" (twice for a separable verb: verb + prefix)" if sep else ""))
+            limit = 12 if wl <= 4 else 20
+            if words(TARGET.sub(r"\1", text)) > limit:
+                w.append(q + f"longer than {limit} words")
+            if x.get("audience") not in ("kid", "adult"):
+                e.append(q + "audience must be kid or adult")
+            xt = x.get("translations") or {}
+            for o in others:
+                if not xt.get(o):
+                    e.append(q + f"missing translation '{o}'")
+
+    for s in senses:
+        for x in s.get("examples") or []:
+            m = UK_SPELLING.search(str((x.get("translations") or {}).get("en", "")))
+            if m:
+                w.append(f"English translation should use US spelling ('{m.group(0)}')")
+    # grammar
+    g = c["grammar"] if isinstance(c["grammar"], dict) else {}
+    if lang == "de" and pos == "noun":
+        gen = g.get("gender")
+        if gen not in DE_ARTICLE:
+            e.append("de noun: grammar.gender must be m, f or n")
+        elif g.get("article") != DE_ARTICLE[gen]:
+            e.append(f"de noun: article should be '{DE_ARTICLE[gen]}' for gender {gen}")
+        cases = g.get("cases") or {}
+        for k in CASES:
+            if k not in cases or not isinstance(cases[k], dict) or "sg" not in cases[k] or "pl" not in cases[k]:
+                e.append(f"de noun: grammar.cases.{k} needs sg and pl (null if none)")
+        if gen in DE_ARTICLE and cases.get("nom", {}).get("sg") and not str(cases["nom"]["sg"]).startswith(DE_ARTICLE[gen] + " "):
+            e.append("de noun: cases.nom.sg should start with its article")
+        if gen in DE_ARTICLE:
+            # the case tables must agree with the gender, the plural and the genitive (catches AI slips)
+            for k in CASES:
+                row = cases.get(k) or {}
+                sg, pl = row.get("sg"), row.get("pl")
+                if sg and not str(sg).startswith(DE_CASE_ART[gen][k] + " "):
+                    e.append(f"de noun: cases.{k}.sg should start with '{DE_CASE_ART[gen][k]}' for gender {gen}")
+                if pl and not str(pl).startswith(DE_CASE_ART["pl"][k] + " "):
+                    e.append(f"de noun: cases.{k}.pl should start with '{DE_CASE_ART['pl'][k]}'")
+            bare = lambda x: str(x).split(" ", 1)[-1] if x else ""
+            plural, nom_pl = g.get("plural"), (cases.get("nom") or {}).get("pl")
+            if bare((cases.get("nom") or {}).get("sg")) not in ("", lemma):
+                e.append("de noun: cases.nom.sg does not match the lemma")
+            if plural and nom_pl and bare(nom_pl) != plural:
+                e.append("de noun: cases.nom.pl does not match grammar.plural")
+            if plural and (cases.get("dat") or {}).get("pl"):
+                want = plural if plural.endswith(("n", "s")) else plural + "n"
+                if bare(cases["dat"]["pl"]) != want:
+                    w.append(f"de noun: dative plural is usually '{want}'")
+            gsg = g.get("genitive_sg")
+            if gsg and gen in ("m", "n") and not g.get("n_declension") and gsg == lemma and not str(lemma).endswith(("us", "is", "os")):
+                e.append(f"de noun: masculine/neuter genitive needs -s/-es (des {lemma}s), not '{gsg}'")
+            if gsg and gen == "f" and gsg != lemma:
+                w.append(f"de noun: feminine genitive is unchanged ('{lemma}'), not '{gsg}'")
+            if g.get("genitive_sg") and bare((cases.get("gen") or {}).get("sg")) not in ("", g["genitive_sg"]):
+                e.append("de noun: genitive_sg does not match cases.gen.sg")
+    elif lang == "de" and pos == "verb":
+        for k in ("present_3sg", "preterite_3sg", "participle", "auxiliary", "present"):
+            if not g.get(k):
+                e.append(f"de verb: grammar.{k} missing")
+        if g.get("auxiliary") not in (None, "haben", "sein"):
+            e.append("de verb: auxiliary must be haben or sein")
+    elif lang == "de" and pos == "preposition":
+        if g.get("case") not in ("acc", "dat", "gen", "two-way"):
+            e.append("de preposition: grammar.case must be acc, dat, gen or two-way")
+    elif lang == "fr" and pos == "noun":
+        if g.get("gender") not in ("m", "f"):
+            e.append("fr noun: grammar.gender must be m or f")
+        if g.get("article") not in ("le", "la", "l'"):
+            e.append("fr noun: grammar.article must be le, la or l'")
+        vowel = str(lemma)[:1].lower() in "aeiouéèêàâîïôûœh"
+        if g.get("article") == "l'" and not vowel:
+            e.append("fr noun: l' is only used before a vowel or mute h")
+        if g.get("article") in ("le", "la") and vowel and not g.get("h_aspire"):
+            w.append("fr noun: before a vowel the article is l' (unless h aspiré)")
+        if (g.get("article"), g.get("gender")) in (("le", "f"), ("la", "m")):
+            e.append("fr noun: article does not match gender")
+    elif lang == "fr" and pos == "verb":
+        if g.get("auxiliary") not in ("avoir", "être"):
+            e.append("fr verb: auxiliary must be avoir or être")
+    elif lang == "en" and pos == "verb":
+        for k in ("past", "past_participle"):
+            if not g.get(k):
+                e.append(f"en verb: grammar.{k} missing")
+
+    # etymology
+    et = c["etymology"] or {}
+    if et.get("confidence") not in ("high", "medium", "low"):
+        e.append("etymology.confidence must be high, medium or low")
+    if et.get("confidence") == "low" and "check:etymology" not in c["flags"]:
+        w.append("low-confidence etymology without a check:etymology flag")
+
+    # bridges
+    for b in c["bridges"] or []:
+        if b.get("lang") not in others:
+            e.append(f"bridge to '{b.get('lang')}' must be to {others}")
+        if b.get("type") not in BRIDGE_TYPES:
+            e.append(f"bridge type '{b.get('type')}' not allowed")
+        if b.get("type") in ("false_friend", "literal", "shared_root") and not b.get("note"):
+            e.append(f"{b.get('type')} bridge '{b.get('word')}' needs a note")
+
+    # mnemonics
+    m = c["mnemonics"] or []
+    if sorted(x.get("audience") for x in m) != ["adult", "kid"]:
+        e.append("mnemonics needs exactly one kid and one adult tip")
+    for x in m:
+        if x.get("type") not in MNEMONIC_TYPES:
+            e.append(f"mnemonic type '{x.get('type')}' not allowed")
+
+    # tests
+    d = c["distractors"] or {}
+    for k in ("meanings", "words"):
+        if len(d.get(k) or []) != 3:
+            e.append(f"distractors.{k} needs exactly 3")
+    right = {WW_norm(s.get("kid_def", "")) for s in senses} | {WW_norm(s.get("adult_def", "")) for s in senses}
+    seen_m = set()
+    for m_ in d.get("meanings") or []:
+        k_ = WW_norm(m_)
+        if k_ in right:
+            e.append("a wrong answer (distractors.meanings) repeats the correct definition")
+        if k_ in seen_m:
+            e.append("distractors.meanings has the same wrong answer twice")
+        seen_m.add(k_)
+    syn = {str(s.get("word", "")).lower() for s in c["synonyms"] or []}
+    for x in d.get("words") or []:
+        if str(x).lower() in syn or str(x).lower() == lem:
+            e.append(f"distractor '{x}' is the word or a synonym")
+    cl = c["cloze"] or []
+    if len(cl) != 2:
+        e.append("cloze needs exactly 2")
+    ex_plain = {re.sub(r"\s+", " ", TARGET.sub(r"\1", str(x.get("text", "")))).strip().lower()
+                for s in senses for x in (s.get("examples") or [])}
+    for x in cl:
+        filled = re.sub(r"\s+", " ", str(x.get("sentence", "")).replace("___", str(x.get("answer", "")))).strip().lower()
+        if filled in ex_plain:
+            e.append(f"cloze sentence copies an example sentence ('{str(x.get('sentence'))[:40]}…'): write a NEW sentence")
+        if str(x.get("sentence", "")).count("___") != 1 or not x.get("answer"):
+            e.append("cloze sentence needs exactly one ___ gap and an answer")
+
+    r = c.get("review")
+    if r is not None and r.get("verdict") not in ("ok", "fixed", "reject"):
+        e.append("review.verdict must be ok, fixed or reject")
+    return e, w
+
+
+def read_cards(path):
+    cards, errors = [], []
+    for n, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("```"):
+            continue
+        try:
+            cards.append((n, json.loads(line)))
+        except json.JSONDecodeError as ex:
+            errors.append((n, f"not valid JSON ({ex.msg} at column {ex.colno})"))
+    return cards, errors
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("files", nargs="+")
+    ap.add_argument("--merge", metavar="DIR", help="merge valid cards into DIR/<lang>.jsonl")
+    ap.add_argument("--fix-prompt", action="store_true", help="print a message to paste back to the model")
+    ap.add_argument("--strict", action="store_true", help="treat warnings as errors")
+    ap.add_argument("--spelling", choices=["de", "ch"], default="de", help="German spelling: de = ß (Germany/Austria), ch = Swiss ss")
+    a = ap.parse_args()
+    global SPELLING
+    SPELLING = a.spelling
+
+    good, total, bad_lines = [], 0, []
+    for f in a.files:
+        cards, parse_errors = read_cards(f)
+        for n, msg in parse_errors:
+            print(f"{f}:{n}: ERROR {msg}")
+            bad_lines.append(f"line {n}: {msg}")
+        seen = set()
+        for n, c in cards:
+            total += 1
+            cid = c.get("id", f"line {n}")
+            errs, warns = check_card(c, seen)
+            if a.strict:
+                errs, warns = errs + warns, []
+            for x in errs:
+                print(f"{f}:{n}: ERROR {cid}: {x}")
+            for x in warns:
+                print(f"{f}:{n}: warn  {cid}: {x}")
+            rejected = (c.get("review") or {}).get("verdict") == "reject"
+            if rejected:
+                print(f"{f}:{n}: note  {cid}: rejected by reviewer: {c['review'].get('issues')}")
+            if errs:
+                bad_lines.append(f"{cid}: " + "; ".join(errs))
+            elif not rejected:
+                c.setdefault("source", Path(f).name)
+                c.setdefault("schema", SCHEMA)
+                good.append(c)
+    print(f"\n{len(good)} of {total} cards valid" + (f", {len(bad_lines)} with errors" if bad_lines else ""))
+
+    if a.fix_prompt and bad_lines:
+        print("\n--- paste this back into the chat ---")
+        print("Fix these cards and resend only them, same jsonl format:")
+        print("\n".join(bad_lines))
+
+    if a.merge and good:
+        out = Path(a.merge)
+        out.mkdir(parents=True, exist_ok=True)
+        by_lang = {}
+        for c in good:
+            by_lang.setdefault(c["lang"], []).append(c)
+        for lang, cs in by_lang.items():
+            p = out / f"{lang}.jsonl"
+            existing = {}
+            if p.exists():
+                for line in p.read_text(encoding="utf-8").splitlines():
+                    if line.strip():
+                        x = json.loads(line)
+                        existing[x["id"]] = x
+            for c in cs:
+                existing[c["id"]] = c
+            p.write_text("".join(json.dumps(existing[k], ensure_ascii=False) + "\n"
+                                 for k in sorted(existing)), encoding="utf-8")
+            print(f"merged {len(cs)} cards into {p} ({len(existing)} total)")
+    sys.exit(1 if bad_lines else 0)
+
+
+if __name__ == "__main__":
+    main()
+
+--- END OF FILE validate.py ---
+
+Share with: <PUT THE EMAIL ADDRESS HERE>
