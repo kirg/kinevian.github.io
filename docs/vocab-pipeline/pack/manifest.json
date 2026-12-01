@@ -1,14 +1,22 @@
 {
   "schema": "wordwise.pack/1",
-  "built": "2026-11-29",
+  "built": "2026-12-01",
   "card_schema": "wordwise.card/1",
   "languages": {
     "de": {
       "cards": 1500,
       "skipped_needs_fix": 0,
-      "bytes": 3866018,
-      "bytes_gzip": 959558,
-      "layers": {}
+      "bytes": 3858210,
+      "bytes_gzip": 958065,
+      "layers": {},
+      "levels": {
+        "3": 250,
+        "4": 250,
+        "5": 250,
+        "6": 250,
+        "7": 250,
+        "8": 250
+      }
     }
   }
 }

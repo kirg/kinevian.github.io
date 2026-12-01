@@ -117,3 +117,12 @@ The learner is learning this language as a foreign language; the base language i
 - Write `watch_out`, `mnemonics`, the `note` of bridges and synonyms, and the `etymology` texts in the BASE language, addressed to a learner (the target-language words themselves stay in the target language). A mnemonic should connect the target word with the base language or with a picture.
 - Bridges to the base language matter most: real cognates and false friends for a speaker of the base language (e.g. English "gift" vs German "Gift").
 - Grammar fields exactly as in section 5 (French: gender, article, plural, present-tense table, auxiliary; English: plural, past forms, comparatives).
+
+## 8. Write every card yourself (no templates, no scripts)
+
+Every card must be written individually by you, as your own language-model writing. Never produce card text with a script, loop, template or formula, and never fill the same sentence frame with different words (for example "Mia saw a ___ at the park." for every noun). A checker rejects the whole file when the same sentence pattern shows up across many cards.
+- Example sentences: natural, correct for THIS word and THIS meaning, different in structure from each other and from other cards. They must make sense: a thumb cannot "live near our school"; "ice" is uncountable; a verb needs a sensible subject and object.
+- Cloze sentences: new sentences, specific to the word, not copies of the examples.
+- Etymology: the real origin if you know it; if you are not sure, say so briefly and set confidence "low". Never a placeholder like "origin not given".
+- Mnemonics and watch_out: concrete and specific to the word (a real image, a real pitfall, a real false friend). Leave watch_out empty rather than pad it.
+- kid_def is simple; adult_def adds detail and is never identical to kid_def.

@@ -272,7 +272,9 @@ def check_card(c, seen):
         if str(x).lower() in syn or str(x).lower() == lem:
             e.append(f"distractor '{x}' is the word or a synonym")
     cl = c["cloze"] or []
-    if len(cl) != 2:
+    if len(cl) == 0 and "no_cloze" in (c.get("flags") or []):
+        w.append("no cloze sentences (the fill-the-gap question is skipped for this word)")
+    elif len(cl) != 2:
         e.append("cloze needs exactly 2")
     ex_plain = {re.sub(r"\s+", " ", TARGET.sub(r"\1", str(x.get("text", "")))).strip().lower()
                 for s in senses for x in (s.get("examples") or [])}
@@ -287,6 +289,53 @@ def check_card(c, seen):
     if r is not None and r.get("verdict") not in ("ok", "fixed", "reject"):
         e.append("review.verdict must be ok, fixed or reject")
     return e, w
+
+
+
+def _mask(text, lemma, lang=None):
+    t = re.sub(r"\[\[.*?\]\]", "_", str(text or ""))
+    if lang != "de":                                                 # German capitalises every noun, so only mask names elsewhere
+        t = re.sub(r"\b[A-Z][a-z\u00e0-\u00ff]+\b", "N", t)
+    if lemma:
+        t = re.sub(re.escape(str(lemma)), "_", t, flags=re.I)
+    return re.sub(r"\s+", " ", t.replace("___", "_").lower()).strip()
+
+
+def template_check(cards):
+    """File-level check for machine-templated content: the same sentence pattern copied over many cards.
+    Returns {card id: [error messages]}. A pattern is suspicious when it appears in at least max(4, 3%) of the cards."""
+    n = len(cards)
+    limit = max(4, int(0.03 * n))
+    groups = {}
+    for _, c in cards:
+        lemma = c.get("lemma")
+        sense = (c.get("senses") or [{}])[0] if isinstance(c.get("senses"), list) and c.get("senses") else {}
+        et = c.get("etymology") if isinstance(c.get("etymology"), dict) else {}
+        items = [("example", e.get("text")) for e in (sense.get("examples") or []) if isinstance(e, dict)]
+        items += [("cloze", z.get("sentence")) for z in (c.get("cloze") or []) if isinstance(z, dict)]
+        items += [("etymology", et.get("kid")), ("etymology", et.get("adult"))]
+        items += [("mnemonic", m.get("text")) for m in (c.get("mnemonics") or []) if isinstance(m, dict)]
+        items += [("watch_out", w) for w in (c.get("watch_out") or []) if isinstance(w, str)]
+        seen_here = set()
+        for kind, text in items:
+            if not text:
+                continue
+            key = (kind, _mask(text, lemma, c.get("lang")))
+            if key in seen_here or len(key[1]) < 6:
+                continue
+            seen_here.add(key)
+            groups.setdefault(key, []).append(c.get("id"))
+    out = {}
+    for (kind, pat), ids in groups.items():
+        if len(ids) >= limit:
+            for cid in ids:
+                out.setdefault(cid, []).append(("warn" if kind in ("mnemonic", "watch_out") else "error", f"template: the same {kind} pattern ('{pat[:50]}') appears in {len(ids)} cards; write each one individually and specific to the word"))
+    same = [c.get("id") for _, c in cards if isinstance(c.get("senses"), list) and c.get("senses") and
+            str(c["senses"][0].get("kid_def", "")).strip() == str(c["senses"][0].get("adult_def", "")).strip()]
+    if len(same) >= max(10, int(0.1 * n)):
+        for cid in same:
+            out.setdefault(cid, []).append(("error", "kid_def and adult_def are identical; the adult version must add detail"))
+    return out
 
 
 def read_cards(path):
@@ -320,10 +369,13 @@ def main():
             print(f"{f}:{n}: ERROR {msg}")
             bad_lines.append(f"line {n}: {msg}")
         seen = set()
+        tmpl = template_check(cards)
         for n, c in cards:
             total += 1
             cid = c.get("id", f"line {n}")
             errs, warns = check_card(c, seen)
+            errs = errs + [m for sev, m in tmpl.get(c.get("id"), []) if sev == "error"]
+            warns = warns + [m for sev, m in tmpl.get(c.get("id"), []) if sev == "warn"]
             if a.strict:
                 errs, warns = errs + warns, []
             for x in errs:

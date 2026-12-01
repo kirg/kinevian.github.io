@@ -1,7 +1,7 @@
 TASK FOR YOU AS AN AGENT. Create a file named `wordwise-fr-mix-002.jsonl` (UTF-8, one JSON object per line, no code fences, no other text in the file) with one vocabulary card for every one of the 500 words listed at the bottom, following the rules below exactly. Where the rules below say "reply with a code block", write that content to the file instead.
 
 How to work:
-- Work in a loop: write about 10 cards at a time and append them to the file. Keep a second file `progress.txt` listing the lemmas you have finished, so you can resume if you are interrupted. Do not use the web and do not ask me questions; make sensible choices and keep going until all 500 words are done. If you split the words across several helpers or parallel jobs, give EVERY helper the complete rules below, and check the merged file with validate.py at the end (separate chunks tend to drift from the rules).
+- Write EVERY card yourself, by hand, as your own writing: never generate card text with code, loops, templates or sentence frames (the checker rejects a file where the same sentence pattern repeats across cards, and rewriting hundreds of cards costs us both time). Work in a loop: write about 10 cards at a time and append them to the file. Keep a second file `progress.txt` listing the lemmas you have finished, so you can resume if you are interrupted. Do not use the web and do not ask me questions; make sensible choices and keep going until all 500 words are done. If you split the words across several helpers or parallel jobs, give EVERY helper the complete rules below, and check the merged file with validate.py at the end (separate chunks tend to drift from the rules).
 - When all cards are written: if you can run Python 3, run `python3 validate.py wordwise-fr-mix-002.jsonl` (validate.py is included at the very end of this message under "FILE validate.py": save it exactly as validate.py in your workspace first if it is not there already). Fix every line marked ERROR by rewriting only those cards in the file, then run it again, until it reports no errors (warnings may stay). If you cannot run Python or validate.py is missing, skip this step.
 - Your final chat reply must be short: how many cards were written, how many still have errors, and where the file(s) are. If you can save files to my Google Drive, also save a copy of `wordwise-fr-mix-002.jsonl` there AND share that copy (view access) with the email address given on the LAST line of this message. Do NOT paste the cards into the chat. END your reply with one single line of exactly this form, so I can copy it back: `DONE wordwise-fr-mix-002.jsonl | cards: <n> | errors: <n> | Drive link: <the link to the shared copy>`.
 
@@ -114,6 +114,15 @@ The learner is learning this language as a foreign language; the base language i
 - Write `watch_out`, `mnemonics`, the `note` of bridges and synonyms, and the `etymology` texts in the BASE language, addressed to a learner (the target-language words themselves stay in the target language). A mnemonic should connect the target word with the base language or with a picture.
 - Bridges to the base language matter most: real cognates and false friends for a speaker of the base language (e.g. English "gift" vs German "Gift").
 - Grammar fields exactly as in section 5 (French: gender, article, plural, present-tense table, auxiliary; English: plural, past forms, comparatives).
+
+## 8. Write every card yourself (no templates, no scripts)
+
+Every card must be written individually by you, as your own language-model writing. Never produce card text with a script, loop, template or formula, and never fill the same sentence frame with different words (for example "Mia saw a ___ at the park." for every noun). A checker rejects the whole file when the same sentence pattern shows up across many cards.
+- Example sentences: natural, correct for THIS word and THIS meaning, different in structure from each other and from other cards. They must make sense: a thumb cannot "live near our school"; "ice" is uncountable; a verb needs a sensible subject and object.
+- Cloze sentences: new sentences, specific to the word, not copies of the examples.
+- Etymology: the real origin if you know it; if you are not sure, say so briefly and set confidence "low". Never a placeholder like "origin not given".
+- Mnemonics and watch_out: concrete and specific to the word (a real image, a real pitfall, a real false friend). Leave watch_out empty rather than pad it.
+- kid_def is simple; adult_def adds detail and is never identical to kid_def.
 
 ---
 
@@ -910,7 +919,9 @@ def check_card(c, seen):
         if str(x).lower() in syn or str(x).lower() == lem:
             e.append(f"distractor '{x}' is the word or a synonym")
     cl = c["cloze"] or []
-    if len(cl) != 2:
+    if len(cl) == 0 and "no_cloze" in (c.get("flags") or []):
+        w.append("no cloze sentences (the fill-the-gap question is skipped for this word)")
+    elif len(cl) != 2:
         e.append("cloze needs exactly 2")
     ex_plain = {re.sub(r"\s+", " ", TARGET.sub(r"\1", str(x.get("text", "")))).strip().lower()
                 for s in senses for x in (s.get("examples") or [])}
@@ -925,6 +936,53 @@ def check_card(c, seen):
     if r is not None and r.get("verdict") not in ("ok", "fixed", "reject"):
         e.append("review.verdict must be ok, fixed or reject")
     return e, w
+
+
+
+def _mask(text, lemma, lang=None):
+    t = re.sub(r"\[\[.*?\]\]", "_", str(text or ""))
+    if lang != "de":                                                 # German capitalises every noun, so only mask names elsewhere
+        t = re.sub(r"\b[A-Z][a-z\u00e0-\u00ff]+\b", "N", t)
+    if lemma:
+        t = re.sub(re.escape(str(lemma)), "_", t, flags=re.I)
+    return re.sub(r"\s+", " ", t.replace("___", "_").lower()).strip()
+
+
+def template_check(cards):
+    """File-level check for machine-templated content: the same sentence pattern copied over many cards.
+    Returns {card id: [error messages]}. A pattern is suspicious when it appears in at least max(4, 3%) of the cards."""
+    n = len(cards)
+    limit = max(4, int(0.03 * n))
+    groups = {}
+    for _, c in cards:
+        lemma = c.get("lemma")
+        sense = (c.get("senses") or [{}])[0] if isinstance(c.get("senses"), list) and c.get("senses") else {}
+        et = c.get("etymology") if isinstance(c.get("etymology"), dict) else {}
+        items = [("example", e.get("text")) for e in (sense.get("examples") or []) if isinstance(e, dict)]
+        items += [("cloze", z.get("sentence")) for z in (c.get("cloze") or []) if isinstance(z, dict)]
+        items += [("etymology", et.get("kid")), ("etymology", et.get("adult"))]
+        items += [("mnemonic", m.get("text")) for m in (c.get("mnemonics") or []) if isinstance(m, dict)]
+        items += [("watch_out", w) for w in (c.get("watch_out") or []) if isinstance(w, str)]
+        seen_here = set()
+        for kind, text in items:
+            if not text:
+                continue
+            key = (kind, _mask(text, lemma, c.get("lang")))
+            if key in seen_here or len(key[1]) < 6:
+                continue
+            seen_here.add(key)
+            groups.setdefault(key, []).append(c.get("id"))
+    out = {}
+    for (kind, pat), ids in groups.items():
+        if len(ids) >= limit:
+            for cid in ids:
+                out.setdefault(cid, []).append(("warn" if kind in ("mnemonic", "watch_out") else "error", f"template: the same {kind} pattern ('{pat[:50]}') appears in {len(ids)} cards; write each one individually and specific to the word"))
+    same = [c.get("id") for _, c in cards if isinstance(c.get("senses"), list) and c.get("senses") and
+            str(c["senses"][0].get("kid_def", "")).strip() == str(c["senses"][0].get("adult_def", "")).strip()]
+    if len(same) >= max(10, int(0.1 * n)):
+        for cid in same:
+            out.setdefault(cid, []).append(("error", "kid_def and adult_def are identical; the adult version must add detail"))
+    return out
 
 
 def read_cards(path):
@@ -958,10 +1016,13 @@ def main():
             print(f"{f}:{n}: ERROR {msg}")
             bad_lines.append(f"line {n}: {msg}")
         seen = set()
+        tmpl = template_check(cards)
         for n, c in cards:
             total += 1
             cid = c.get("id", f"line {n}")
             errs, warns = check_card(c, seen)
+            errs = errs + [m for sev, m in tmpl.get(c.get("id"), []) if sev == "error"]
+            warns = warns + [m for sev, m in tmpl.get(c.get("id"), []) if sev == "warn"]
             if a.strict:
                 errs, warns = errs + warns, []
             for x in errs:
