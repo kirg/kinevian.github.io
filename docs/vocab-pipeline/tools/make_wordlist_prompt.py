@@ -36,6 +36,10 @@ LEARNER_THEMES = ("greetings, family, friends, school, home, food, drinks, cloth
                   "sports, travel, town, shopping, health, feelings, nature, technology")
 DEFAULT_THEMES = ("school, science, nature, animals, food, feelings, friends, family, sports, travel, technology, media, health, "
                   "environment, history, society, thinking, arts, work, money")
+THEME_NATIVE = "Spread the words evenly across these themes within each level."
+THEME_LEARNER = ("The themes are only labels: tag each word with the closest one. Never pick a word just to fill a theme, and do not spread the words evenly. "
+                 "Choose by usefulness and frequency first: the words that appear in course books, exams and everyday reading at that level. "
+                 "No specialist vocabulary (anatomy, chemistry, hunting, obscure crafts) and no rare words. Each level must clearly differ in difficulty: do not put basic words from a lower level into a higher one.")
 LANG_NAME = {"en": "English", "de": "German", "fr": "French"}
 
 TEMPLATE = """TASK FOR YOU AS AN AGENT. This is plain text work: do not use the web, do not ask me questions, make sensible choices and finish the whole job.
@@ -44,7 +48,8 @@ I am building a vocabulary app for children and adults. Create a CSV file named 
 
 Language: {lang} ({langname})
 Track: {track}  (native = the learner already speaks the language and wants a richer vocabulary; learner = learning it as a foreign language){base_note}
-Themes (spread the words evenly across these themes within each level): {themes}
+Themes: {themes}
+{theme_rule}
 
 How many words, per level:
 {levels_block}
@@ -103,7 +108,7 @@ def main():
         extra = "- For French include some reflexive verbs (se souvenir) and common prepositions.\n"
     fname = f"wordlist-{a.lang}-wl{'-'.join(map(str, levels))}.csv"
     text = TEMPLATE.format(fname=fname, lang=a.lang, langname=LANG_NAME[a.lang], track=a.track, themes=themes, levels_block=block,
-                           extra=extra, base_note=(f"\nBase language (the learners' own language): {a.base}" if learner else ""), n_excl=len(excl), excluded=", ".join(excl) if excl else "(none yet)")
+                           extra=extra, theme_rule=THEME_LEARNER if learner else THEME_NATIVE, base_note=(f"\nBase language (the learners' own language): {a.base}" if learner else ""), n_excl=len(excl), excluded=", ".join(excl) if excl else "(none yet)")
     text += "\nShare with: " + a.share_with + "\n"
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(text, encoding="utf-8")
