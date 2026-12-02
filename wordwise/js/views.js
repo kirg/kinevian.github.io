@@ -40,6 +40,14 @@
   V.STATUS_LABEL = STATUS_LABEL;
   function statusChip(st) { return '<span class="dot st-' + st + '" aria-hidden="true"></span><span class="sr-only">' + STATUS_LABEL[st] + '</span>'; }
 
+  /* the language the learner is working on (each language is its own stream: plan, review, tests, progress) */
+  V.langBar = function (langs, cur) {
+    if (!langs || langs.length < 2) return '';
+    return '<div class="filters langbar" role="group" aria-label="Language">' + langs.map(function (l) {
+      return '<button type="button" class="fchip' + (l === cur ? ' on' : '') + '" data-action="set-lang" data-lang="' + l + '"' + (l === cur ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' + E(LN[l] || l) + '</button>';
+    }).join('') + '</div>';
+  };
+
   /* ---------- layout ---------- */
   V.layout = function (inner, o) {
     o = o || {};
@@ -50,7 +58,7 @@
         return '<a href="#' + it[0] + '" class="tab' + (o.route === it[0] ? ' on' : '') + '"' + (o.route === it[0] ? ' aria-current="page"' : '') + '>' + ICON.nav[it[0]] + '<span>' + it[1] + '</span></a>';
       }).join('') + '</nav>';
     }
-    return '<div class="shell' + (o.nav ? ' has-nav' : '') + '"><main id="main" tabindex="-1">' + inner + '</main>' + nav + '</div>';
+    return '<div class="shell' + (o.nav ? ' has-nav' : '') + '"><main id="main" tabindex="-1">' + inner + '</main>' + nav + (o.toast ? '<div class="toast" role="status">' + E(o.toast) + '</div>' : '') + '</div>';
   };
 
   V.loading = function (msg) { return '<div class="center-msg"><p>' + E(msg || 'Loading…') + '</p></div>'; };
@@ -84,6 +92,21 @@
     });
     return h;
   };
+  /* new words per day: a slider from 1 to 20 */
+  /* which languages translations are shown in: only the ones this learner works with or speaks */
+  V.trField = function (p, available) {
+    var opts = [p.native].concat(p.langs).filter(function (l, i, a) { return a.indexOf(l) === i; });
+    if (opts.length < 2) return '';                 // only one language involved: nothing to translate
+    return '<fieldset class="field"><legend>Show translations in</legend>' + opts.map(function (l) {
+      var on = (p.trLangs || []).indexOf(l) >= 0;
+      return '<label class="radio sm"><input type="checkbox" name="trLangs" value="' + l + '"' + (on ? ' checked' : '') + '><span>' + E(LN[l] || l) + (l === p.native ? ' <small>(own language)</small>' : '') + '</span></label>';
+    }).join('') + '<small class="muted">Words in another language always show their meaning in your own language.</small></fieldset>';
+  };
+  V.perDayField = function (val) {
+    val = Math.max(1, Math.min(20, parseInt(val, 10) || 5));
+    return '<label class="field"><span>New words per day: <output class="perday-out" aria-live="polite">' + val + '</output></span>' +
+      '<input type="range" name="perDay" min="1" max="20" step="1" value="' + val + '" aria-label="New words per day"></label>';
+  };
   V.setup = function (o) {
     o = o || {};
     return '<section class="setup"><h1 class="title">WordWise</h1>' +
@@ -97,7 +120,7 @@
       '<label class="radio"><input type="radio" name="spelling" value="ch" checked><span><b>Swiss</b><small>ss instead of ß (Strasse)</small></span></label>' +
       '<label class="radio"><input type="radio" name="spelling" value="de"><span><b>Standard (Germany, Austria)</b><small>with ß (Straße)</small></span></label></fieldset>' +
       V.langFields(o, null) +
-      '<label class="field"><span>New words per day</span><select name="perDay"><option>2</option><option selected>3</option><option>5</option><option>8</option></select></label>' +
+      V.perDayField(5) +
       '<button class="btn primary big" type="submit">Start</button>' + (o.canCancel ? btn('Cancel', 'cancel-add', '', 'ghost') : '') + '</form></section>';
   };
 
@@ -235,9 +258,9 @@
     /* meaning */
     var meaning = '<p class="def" lang="de">' + T(kid ? s.kid_def : s.adult_def) + '</p>';
     if (!kid && s.kid_def) meaning += '<p class="muted small" lang="de">' + T(s.kid_def) + '</p>';
-    var learner = !!o.learner, base = o.base || 'en', showTr = o.tr || learner;
+    var nat = o.native || 'de', learner = c.lang !== nat, base = WW.baseLang({ native: nat }, c), trl = o.trl || [], showTr = trl.length > 0 || learner;
     var trLangs = function (tr) {                    // learners see their own language; others see every other language
-      return Object.keys(tr || {}).filter(function (l) { return l !== c.lang && tr[l] && (o.tr || l === base); }).sort(function (x, y) { return (y === base) - (x === base); });
+      return Object.keys(tr || {}).filter(function (l) { return l !== c.lang && tr[l] && (trl.indexOf(l) >= 0 || (learner && l === base)); }).sort(function (x, y) { return (y === base) - (x === base); });
     };
     if (showTr && s.translations) {
       var trs = trLangs(s.translations).map(function (l) { return LN[l] + ': <b>' + E(s.translations[l]) + '</b>'; });
@@ -306,7 +329,7 @@
     var pending = o.today.filter(function (w) { return !w.done; }).length;
     h += '<section class="card"><div class="row between"><h2>Today\'s words</h2><span class="muted small">' + o.today.length + ' words</span></div>' + todays +
       (pending ? btn('Let\'s go!', 'start-learn', '', 'primary big') + '<p class="muted small center">About ' + Math.max(2, pending * 2) + ' minutes</p>'
-        : '<p class="center ok">All of today\'s words are done.</p>' + btn('Learn ' + Math.min(o.p.perDay, 3) + ' more words', 'more-words', '', 'ghost')) + '</section>';
+        : '<p class="center ok">All of today\'s words are done.</p>' + '<div class="row gap wrap">' + btn('Learn 5 more words', 'more-words', ' data-n="5"', 'ghost') + btn('10 more', 'more-words', ' data-n="10"', 'ghost') + '</div>') + '</section>';
 
     h += '<section class="card"><div class="row between"><h2>Review</h2><span class="muted small">' + (o.due ? o.due + ' due' : 'nothing due') + '</span></div>' +
       (o.due ? btn('Start review (' + Math.min(o.due, o.reviewMax) + ')', 'start-review', '', 'primary') : '<p class="muted">Come back later: the app brings words back just before you would forget them.</p>') + '</section>';
@@ -324,6 +347,7 @@
   V.question = function (o) {
     var q = o.q, a = o.answered, kid = o.mode === 'kid', h = '';
     h += '<header class="sess-head">' + '<a class="icon-btn" href="#home" data-action="quit" aria-label="Leave">' + ICON.close + '</a>' + V.progressBar(o.idx, o.total) +
+      (o.score ? '<span class="pill score" aria-label="Score">' + ICON.check + ' ' + o.score.ok + ' / ' + o.score.done + '</span>' : '') +
       '<span class="muted small">' + (o.idx + 1) + ' / ' + o.total + '</span></header>';
     h += '<section class="q' + (kid ? ' kid' : '') + '">';
     h += '<p class="q-tag">' + E(o.tag || WW.quiz.TYPE_LABEL[q.type] || '') + '</p>';
@@ -422,6 +446,9 @@
         sel('scope', 'week', 'This week\'s words <small>(' + o.counts.week + ')</small>', o.counts.week >= 4 ? ' checked' : ' ' + (o.counts.week ? '' : 'disabled')) +
         sel('scope', 'all', 'All learned words <small>(' + o.counts.all + ')</small>', o.counts.week >= 4 ? '' : ' checked') +
         sel('scope', 'weak', 'Words I miss often <small>(' + o.counts.weak + ')</small>', o.counts.weak ? '' : ' disabled') + '</fieldset>' +
+        '<fieldset class="field"><legend>What kind of test?</legend>' +
+        sel('kind', 'mixed', 'Mixed questions <small>(meaning, gaps, forms)</small>', ' checked') +
+        sel('kind', 'spell', 'Spelling <small>(listen and type)</small>', '') + '</fieldset>' +
         '<fieldset class="field"><legend>How many questions?</legend><div class="row gap wrap">' + [5, 10, 15, 20, 30].map(function (n) { return sel('n', n, String(n), n === 10 ? ' checked' : ''); }).join('') + '</div></fieldset>' +
         '<button class="btn primary big" type="submit">Start test</button></form>';
     }
@@ -460,8 +487,10 @@
       '<fieldset class="field"><legend>Mode</legend>' + radio('mode', 'kid', 'Child', p.mode) + radio('mode', 'adult', 'Teen or adult', p.mode) + '</fieldset>' +
       '<fieldset class="field"><legend>German spelling</legend>' + radio('spelling', 'ch', 'Swiss (ss)', p.spelling) + radio('spelling', 'de', 'Standard (ß)', p.spelling) + '</fieldset>' +
       V.langFields(o, p) +
-      '<label class="field"><span>New words per day</span><select name="perDay">' + [2, 3, 5, 8].map(function (n) { return '<option' + (p.perDay === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
-      '<fieldset class="field"><legend>Show English and French translations</legend>' + radio('translations', 'on', 'Yes', p.translations ? 'on' : 'off') + radio('translations', 'off', 'No', p.translations ? 'on' : 'off') + '</fieldset>' +
+      V.perDayField(p.perDay) +
+      V.trField(p, o.languages) +
+      '<label class="field"><span>Answer choices: <output class="choices-out" aria-live="polite">' + (p.choices || (p.mode === 'kid' ? 3 : 4)) + '</output></span><input type="range" name="choices" min="3" max="6" step="1" value="' + (p.choices || (p.mode === 'kid' ? 3 : 4)) + '" aria-label="Number of answer choices"></label>' +
+      '<fieldset class="field"><legend>Sound effects</legend>' + radio('sfx', 'on', 'On', p.sfx === false ? 'off' : 'on') + radio('sfx', 'off', 'Off', p.sfx === false ? 'off' : 'on') + '</fieldset>' +
       '<fieldset class="field"><legend>Grammar details (case tables, verb tables)</legend>' + radio('grammar', 'simple', 'Simple', p.grammar) + radio('grammar', 'full', 'Full', p.grammar) + '</fieldset>' +
       '<button class="btn primary" type="submit">Save</button></form>';
     h += '<section class="card stack"><h2>Profiles</h2><ul class="plain">' + o.profiles.map(function (x) {
