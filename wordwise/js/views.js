@@ -65,7 +65,7 @@
       return '<label class="radio"><input type="checkbox" name="' + name + '" value="' + l.wl + '"' + (on ? ' checked' : '') + '><span><b>' + E(l.label) + '</b><small>' + l.count + ' words</small></span></label>';
     }).join('') + '</fieldset>';
   };
-  var LN = { de: 'German', fr: 'French', en: 'English' };
+  var LN = { de: 'German', fr: 'French', en: 'English', la: 'Latin' };
   /* language pickers: which languages to learn, own language */
   V.langFields = function (o, p) {
     var av = o.languages || ['de'], h = '';
@@ -112,6 +112,35 @@
   }
   var CASE_LABEL = { acc: 'accusative', dat: 'dative', gen: 'genitive', 'two-way': 'accusative or dative' };
 
+  var LA_CASE = [['nom', 'Nominative'], ['gen', 'Genitive'], ['dat', 'Dative'], ['acc', 'Accusative'], ['abl', 'Ablative']];
+  var LA_GENDER = { m: 'masculine', f: 'feminine', n: 'neuter' };
+  function grammarLa(c, o) {
+    var g = c.grammar || {}, h = '', full = o.full;
+    if (c.pos === 'noun') {
+      h += '<p><b>' + T(c.lemma) + ', ' + T(g.genitive_sg || '') + '</b> <span class="art ' + WW.artClass(c) + '">' + E(LA_GENDER[g.gender] || '') + '</span> <span class="muted">· ' + E(g.declension || '') + (String(g.declension) === '1' ? 'st' : String(g.declension) === '2' ? 'nd' : String(g.declension) === '3' ? 'rd' : 'th') + ' declension</span></p>';
+      if (full && g.cases) {
+        h += '<table class="cases"><thead><tr><th scope="col">Case</th><th scope="col">Singular</th><th scope="col">Plural</th></tr></thead><tbody>';
+        LA_CASE.forEach(function (k) {
+          var r = g.cases[k[0]] || {};
+          h += '<tr><th scope="row">' + k[1] + '</th><td lang="la">' + (r.sg ? '<b>' + T(r.sg) + '</b>' : '<span class="muted">–</span>') + '</td><td lang="la">' + (r.pl ? '<b>' + T(r.pl) + '</b>' : '<span class="muted">–</span>') + '</td></tr>';
+        });
+        h += '</tbody></table>';
+      }
+    } else if (c.pos === 'verb') {
+      h += '<p><b>' + (g.principal_parts || []).map(T).join(', ') + '</b></p><p class="muted">' + E(g.conjugation === 'irregular' ? 'irregular verb' : g.conjugation === 'deponent' ? 'deponent verb' : 'conjugation ' + g.conjugation) + '</p>';
+      if (full && g.present) {
+        var rows = [['1sg', '1pl'], ['2sg', '2pl'], ['3sg', '3pl']], lab = { '1sg': 'ego', '2sg': 'tu', '3sg': 'is/ea/id', '1pl': 'nos', '2pl': 'vos', '3pl': 'ei/eae/ea' };
+        h += '<table class="cases"><thead><tr><th colspan="2" scope="colgroup">Present tense, active</th></tr></thead><tbody>' +
+          rows.map(function (r) { return '<tr><td lang="la"><span class="muted">' + lab[r[0]] + '</span> ' + T(g.present[r[0]] || '') + '</td><td lang="la"><span class="muted">' + lab[r[1]] + '</span> ' + T(g.present[r[1]] || '') + '</td></tr>'; }).join('') + '</tbody></table>';
+      }
+    } else if (c.pos === 'adjective') {
+      var f = g.forms || {};
+      h += '<p><b>' + T(f.m || '') + ', ' + T(f.f || '') + ', ' + T(f.n || '') + '</b></p><p class="muted">' + (g.declension === '3' ? 'third declension' : 'first and second declension') + (g.genitive_sg ? ' · genitive ' + T(g.genitive_sg) : '') + '</p>';
+    } else if (c.pos === 'preposition') {
+      h += '<p>Takes the <b>' + ({ acc: 'accusative', abl: 'ablative', 'acc/abl': 'accusative or ablative' }[g.governs] || E(g.governs || '')) + '</b>.</p>';
+    }
+    return h;
+  }
   function grammarFr(c, o) {
     var g = c.grammar || {}, h = '', full = o.full;
     if (c.pos === 'noun') {
@@ -151,6 +180,7 @@
 
   function grammarHTML(c, o) {
     var g = c.grammar || {}, h = '', full = o.full;
+    if (c.lang === 'la') return grammarLa(c, o);
     if (c.lang === 'fr') return grammarFr(c, o);
     if (c.lang === 'en') return grammarEn(c, o);
     if (c.pos === 'noun') {
@@ -446,7 +476,7 @@
     h += '<section class="card stack"><h2>Account and sync</h2>' + acct + '</section>';
     h += '<section class="card stack"><h2>Backup</h2><p class="muted small">Progress is saved on this device only. Download a backup to move it to another device. Google sign-in and online sync are coming next.</p>' +
       btn('Download backup', 'export', '', 'ghost') + '<label class="btn ghost filebtn">Restore backup<input type="file" accept="application/json,.json" data-action="import" hidden></label></section>';
-    h += '<section class="card stack"><h2>Sound</h2>' + (p.langs || ['de']).map(function (l) { var t = { de: 'Guten Tag! Das ist ein Test.', fr: 'Bonjour ! Ceci est un test.', en: 'Hello! This is a test.' }[l]; return btn(ICON.sound + ' Test the ' + LN[l] + ' voice', 'speak', ' data-lang="' + l + '" data-text="' + t + '"', 'ghost'); }).join('') +
+    h += '<section class="card stack"><h2>Sound</h2>' + (p.langs || ['de']).map(function (l) { var t = { de: 'Guten Tag! Das ist ein Test.', fr: 'Bonjour ! Ceci est un test.', en: 'Hello! This is a test.', la: 'Salve, discipule! Hoc est experimentum.' }[l]; return btn(ICON.sound + ' Test the ' + LN[l] + ' voice', 'speak', ' data-lang="' + l + '" data-text="' + t + '"', 'ghost'); }).join('') +
       '<p class="muted small" id="voice-info">' + E(o.voiceInfo || '') + '</p></section>';
     h += '<section class="card stack"><h2>Danger zone</h2>' + btn('Delete this profile', 'delete-profile', '', 'ghost danger') + '</section>';
     h += '<p class="muted small center">WordWise prototype · ' + E(o.cardCount) + ' words, written with AI and checked by scripts</p>';

@@ -40,7 +40,18 @@ THEME_NATIVE = "Spread the words evenly across these themes within each level."
 THEME_LEARNER = ("The themes are only labels: tag each word with the closest one. Never pick a word just to fill a theme, and do not spread the words evenly. "
                  "Choose by usefulness and frequency first: the words that appear in course books, exams and everyday reading at that level. "
                  "No specialist vocabulary (anatomy, chemistry, hunting, obscure crafts) and no rare words. Each level must clearly differ in difficulty: do not put basic words from a lower level into a higher one.")
-LANG_NAME = {"en": "English", "de": "German", "fr": "French"}
+LATIN_LEVEL = {
+    1: ("Latin year 1, first half", "the first lessons of a school course: family, house, school, simple verbs (amo, video, habeo), first adjectives and prepositions"),
+    2: ("Latin year 1, second half", "the rest of the first-year core: town, farm, daily life, more verb classes, adverbs, common conjunctions"),
+    3: ("Latin year 2, first half", "second-year vocabulary: Roman life, travel, war and the army, people and places, more abstract everyday words"),
+    4: ("Latin year 2, second half", "second-year vocabulary: history and myth, nature, feelings, words for simple stories and letters"),
+    5: ("Latin year 3, first half", "third-year vocabulary: the state, law and politics, religion, society; first words typical of reading Caesar and Nepos"),
+    6: ("Latin year 3, second half", "third-year vocabulary: military and political terms, abstract nouns, verbs of speaking and thinking, common idioms"),
+    7: ("Latin year 4, first half", "author reading: Caesar, Cicero and Sallust core vocabulary (res publica, virtus, fortuna, consilium...)"),
+    8: ("Latin year 4, second half", "author reading: Ovid, Livy and Pliny, rhetoric, philosophy, poetic words"),
+}
+LATIN_THEMES = ("family, home, school, town, travel, nature, animals, body, feelings, war, history, politics, law, religion, myth, philosophy, time, numbers, people, abstract")
+LANG_NAME = {"en": "English", "de": "German", "fr": "French", "la": "Latin"}
 
 TEMPLATE = """TASK FOR YOU AS AN AGENT. This is plain text work: do not use the web, do not ask me questions, make sensible choices and finish the whole job.
 
@@ -92,8 +103,10 @@ def main():
     if lp.exists():
         excl = [r["lemma"] for r in csv.DictReader(open(lp, encoding="utf-8")) if r.get("lemma")]
     learner = a.track == "learner"
-    themes = a.themes or (LEARNER_THEMES if learner else DEFAULT_THEMES)
-    if learner:
+    themes = a.themes or (LATIN_THEMES if a.lang == "la" else LEARNER_THEMES if learner else DEFAULT_THEMES)
+    if a.lang == "la":
+        block = "\n".join(f"- WL{wl} = {LATIN_LEVEL[wl][0]}: {a.count} words. Typical: {LATIN_LEVEL[wl][1]}." for wl in levels)
+    elif learner:
         block = "\n".join(f"- WL{wl} = {LEARNER_LEVEL[wl][0]}: {a.count} words. Typical: {LEARNER_LEVEL[wl][1]}." for wl in levels)
     else:
         block = "\n".join(f"- WL{wl} = {LEVEL[wl][0]} (CEFR about {LEVEL[wl][1]}): {a.count} words. Typical: {LEVEL[wl][2]}." for wl in levels)
@@ -102,13 +115,28 @@ def main():
         extra = (f"- The learners speak {LANG_NAME.get(a.base, a.base)} and are learning {LANG_NAME[a.lang]} as a foreign language (like school lessons or a language course). "
                  "Choose the most frequent and most useful words first, the kind of words found in beginner and intermediate course books and exams for that level. "
                  "Include some words that are false friends or cognates for a speaker of the learners' language.\n")
-    if a.lang == "de":
+    if a.lang == "la":
+        extra = ("- Latin as a school subject for German-speaking pupils (the learners speak German and learn Latin at school). Choose the words that school courses and their authors teach: the standard core vocabulary (Grundwortschatz) of Latin textbooks such as Prima, Felix, Cursus and Lumina, then the words of Caesar, Cicero, Ovid and Livy. Most frequent first.\n"
+                 "- Spelling: school orthography, NO macrons, v for the consonant (vir, video), i never j. Nouns in the nominative singular (puella), verbs as the 1st person singular present (amo, deponents in -or: sequor), adjectives as the masculine nominative singular (bonus). Do NOT put the genitive or the principal parts in the lemma. pos is one of noun, verb, adjective, adverb, preposition, conjunction, pronoun. Numbers and pronouns: pos pronoun or adjective.\n"
+                 "- Put the genitive in `hint` only for 3rd-declension nouns where it helps to tell two words apart.\n")
+    elif a.lang == "de":
         extra = "- For German include some separable verbs (anrufen) and common prepositions, and a few reflexive verbs where natural.\n"
     elif a.lang == "fr":
         extra = "- For French include some reflexive verbs (se souvenir) and common prepositions.\n"
+    if a.lang == "la":
+        fix = [("- Dictionary form only (infinitive for verbs, singular for nouns, masculine singular for adjectives). Give nouns WITHOUT an article.\n", ""),
+               ("- No proper names, brands, abbreviations, swear words, very regional or old-fashioned words, and nothing violent, scary or adult for the levels up to WL6.\n",
+                "- No proper names (except a few very common ones if textbooks teach them as words), abbreviations or swear words. School-appropriate: war, politics and religion words are fine when they are standard textbook vocabulary.\n"),
+               ("- If a spelling has two unrelated meanings (German \"Bank\" = bench or bank), write it once and put the meaning to teach in \"hint\".\n",
+                "- If a Latin spelling has two unrelated meanings (for example liber 'book' and liber 'free', or ora 'coast' and ora), write each as its own row and put the meaning to teach in \"hint\".\n"),
+               ('(no "go", "good", "essen")', '(no words a beginner already knows from the previous level)')]
+    else:
+        fix = []
     fname = f"wordlist-{a.lang}-wl{'-'.join(map(str, levels))}.csv"
     text = TEMPLATE.format(fname=fname, lang=a.lang, langname=LANG_NAME[a.lang], track=a.track, themes=themes, levels_block=block,
                            extra=extra, theme_rule=THEME_LEARNER if learner else THEME_NATIVE, base_note=(f"\nBase language (the learners' own language): {a.base}" if learner else ""), n_excl=len(excl), excluded=", ".join(excl) if excl else "(none yet)")
+    for old, new in fix:
+        text = text.replace(old, new)
     text += "\nShare with: " + a.share_with + "\n"
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(text, encoding="utf-8")

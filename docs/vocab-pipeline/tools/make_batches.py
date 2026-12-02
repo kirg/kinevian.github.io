@@ -27,6 +27,8 @@ ARTICLES = ("der ", "die ", "das ", "le ", "la ", "les ", "l'", "l’", "the ", 
 NATIVE = {1: "grade 2, age 7-8", 2: "grade 3, age 8-9", 3: "grade 4, age 9-10", 4: "grade 5, age 10-11", 5: "grade 6, age 11-12",
           6: "grade 7, age 12-13", 7: "grade 8, age 13-14", 8: "grades 9-10, age 14-16", 9: "grades 11-12, age 16-18",
           10: "college", 11: "advanced adult", 12: "expert / literary"}
+LATIN = {1: "Latin year 1, first half", 2: "Latin year 1, second half", 3: "Latin year 2, first half", 4: "Latin year 2, second half",
+         5: "Latin year 3, first half", 6: "Latin year 3, second half", 7: "Latin year 4, first half (author reading)", 8: "Latin year 4, second half (author reading)"}
 LEARNER = {1: "Pre-A1", 2: "A1", 3: "A1+", 4: "A2", 5: "A2+", 6: "B1", 7: "B1+", 8: "B2", 9: "B2+", 10: "C1", 11: "C1+", 12: "C2"}
 PREFACE = ("This is a plain text-writing task. Do not use tools, apps, web search or memory, do not ask me questions, "
            "and add no commentary before or after the answer.\n\n")
@@ -69,7 +71,7 @@ def clean_lemma(w, lang, pos):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("list")
-    ap.add_argument("--lang", required=True, choices=["en", "de", "fr"])
+    ap.add_argument("--lang", required=True, choices=["en", "de", "fr", "la"])
     ap.add_argument("--track", default="native", choices=["native", "learner"],
                     help="native = the learner already speaks the language; learner = learning it as a foreign language")
     ap.add_argument("--size", type=int, default=10, help="words per message; 0 = the whole list (per level) in one message")
@@ -131,7 +133,7 @@ def main():
 
     out = Path(a.out or f"batches/{a.lang}")
     out.mkdir(parents=True, exist_ok=True)
-    levels = LEARNER if a.track == "learner" else NATIVE
+    levels = LATIN if a.lang == "la" else LEARNER if a.track == "learner" else NATIVE
     a.standalone = a.standalone or a.agent
     rules = core_prompt() if a.standalone else ""
     by_wl = {}

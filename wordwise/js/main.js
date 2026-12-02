@@ -12,7 +12,8 @@
   function qOpts(extra) { return Object.assign({ mode: P().mode, native: P().native || 'de', rnd: Math.random }, extra || {}); }
 
   /* ---------- speech ---------- */
-  var VOICE = { de: ['de-ch', 'de-de'], fr: ['fr-fr', 'fr-ch', 'fr-ca'], en: ['en-gb', 'en-us'] };
+  var VOICE = { de: ['de-ch', 'de-de'], fr: ['fr-fr', 'fr-ch', 'fr-ca'], en: ['en-gb', 'en-us'], la: ['it-it'] };
+  var PREFIX = { la: 'it' };                   // there is no Latin voice: Italian reads Latin acceptably
   var speech = {
     voices: [],
     init: function () {
@@ -21,7 +22,7 @@
       load(); window.speechSynthesis.onvoiceschanged = load;
     },
     pick: function (lang) {
-      var vs = speech.voices.filter(function (v) { return v.lang.toLowerCase().indexOf(lang) === 0; });
+      var vs = speech.voices.filter(function (v) { return v.lang.toLowerCase().indexOf(PREFIX[lang] || lang) === 0; });
       var want = (VOICE[lang] || []).slice();
       if (lang === 'de' && P() && P().spelling === 'de') want = ['de-de', 'de-at', 'de-ch'];
       for (var i = 0; i < want.length; i++) {
@@ -44,8 +45,8 @@
       if (!window.speechSynthesis) return 'This browser has no speech voices.';
       var p = P(), out = [];
       (p && p.langs || ['de']).forEach(function (l) {
-        var n = speech.voices.filter(function (v) { return v.lang.toLowerCase().indexOf(l) === 0; }).length;
-        out.push(n ? n + ' ' + WW.LANG_NAME[l] + ' voice' + (n > 1 ? 's' : '') + ' found.' : 'No ' + WW.LANG_NAME[l] + ' voice found on this device; sound buttons may stay silent.');
+        var n = speech.voices.filter(function (v) { return v.lang.toLowerCase().indexOf(PREFIX[l] || l) === 0; }).length, nm = l === 'la' ? 'Italian (for Latin)' : WW.LANG_NAME[l];
+        out.push(n ? n + ' ' + nm + ' voice' + (n > 1 ? 's' : '') + ' found.' : 'No ' + nm + ' voice found on this device; sound buttons may stay silent.');
       });
       return out.join(' ');
     }

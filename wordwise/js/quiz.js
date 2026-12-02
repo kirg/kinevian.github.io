@@ -12,7 +12,7 @@
   function firstSense(c) { return (c.senses && c.senses[0]) || {}; }
 
   var quiz = {
-    TYPE_LABEL: { meaning: 'Meaning', reverse: 'Find the word', cloze: 'Fill the gap', article: 'Article', recall: 'Write the word', translate: 'Translate' },
+    TYPE_LABEL: { meaning: 'Meaning', reverse: 'Find the word', cloze: 'Fill the gap', article: 'Article', recall: 'Write the word', translate: 'Translate', gender: 'Gender', genitive: 'Genitive' },
 
     /* which question types this card supports */
     typesFor: function (c, opts) {
@@ -25,6 +25,8 @@
       if (c.cloze && c.cloze.length) t.push('cloze');
       var art = c.grammar && c.grammar.article;
       if (c.pos === 'noun' && ((c.lang === 'de' && /^(der|die|das)$/.test(art || '')) || (c.lang === 'fr' && /^[mf]$/.test(c.grammar.gender || '')))) t.push('article');
+      if (c.lang === 'la' && c.pos === 'noun' && c.grammar && /^[mfn]$/.test(c.grammar.gender || '')) t.push('gender');
+      if (c.lang === 'la' && c.pos === 'noun' && c.grammar && c.grammar.genitive_sg && /^[1-5]$/.test(String(c.grammar.declension)) && new RegExp({ 1: 'ae', 2: 'i', 3: 'is', 4: 'us', 5: 'ei' }[String(c.grammar.declension)] + '$').test(c.grammar.genitive_sg)) t.push('genitive');
       if ((opts.mode === 'adult' || learner) && hasTr) t.push('recall');
       return t;
     },
@@ -33,7 +35,7 @@
     make: function (c, type, opts) {
       opts = opts || {};
       var rnd = opts.rnd || Math.random, kid = opts.mode === 'kid';
-      var s = firstSense(c), native = opts.native || 'de', learner = c.lang !== native, base = WW.baseLang({ native: native }, c);
+      var NF = WW.normFor(c.lang), s = firstSense(c), native = opts.native || 'de', learner = c.lang !== native, base = WW.baseLang({ native: native }, c);
       var trBase = (s.translations || {})[base] || '';
       var q = { lang: c.lang, id: c.id + '|' + type, cardId: c.id, type: type, kind: 'choice', prompt: {}, options: [], answers: [], feedback: {} };
 
@@ -47,7 +49,7 @@
         if (learner && trBase) q.feedback.extra = (WW.wordWithArticle(c) + ' = ' + trBase) + (s.adult_def && s.adult_def !== s.kid_def ? ' · ' + s.adult_def : '');
 
       } else if (type === 'reverse') {
-        var ws = uniqueBy((c.distractors.words || []).filter(function (w) { return WW.norm(w) !== WW.norm(c.lemma); }), WW.norm);
+        var ws = uniqueBy((c.distractors.words || []).filter(function (w) { return NF(w) !== NF(c.lemma); }), NF);
         q.options = WW.shuffle([{ label: c.lemma, correct: true }].concat(pick(ws, kid ? 2 : 3, rnd).map(function (w) { return { label: w, correct: false }; })), rnd);
         q.prompt = { label: 'Which word fits this meaning?', text: s.kid_def };
         q.feedback = { answer: WW.wordWithArticle(c), extra: s.adult_def };
@@ -62,11 +64,11 @@
           var need = kid ? 2 : 3;
           var others = WW.content.cards.filter(function (o) { return o.lang === c.lang && o.id !== c.id && o.cloze && o.cloze.length; });
           var toAnswers = function (list) {
-            return uniqueBy(list.map(function (o) { return o.cloze[0].answer; }).filter(function (a) { return WW.norm(a) !== WW.norm(z.answer); }), WW.norm);
+            return uniqueBy(list.map(function (o) { return o.cloze[0].answer; }).filter(function (a) { return NF(a) !== NF(z.answer); }), NF);
           };
           var pool = toAnswers(others.filter(function (o) { return o.pos === c.pos; }));
           if (pool.length < need) pool = pool.concat(pick(toAnswers(others.filter(function (o) { return o.pos !== c.pos; })), need - pool.length + 2, rnd));
-          var wrongs = pick(uniqueBy(pool, WW.norm), need, rnd);
+          var wrongs = pick(uniqueBy(pool, NF), need, rnd);
           q.options = WW.shuffle([{ label: z.answer, correct: true }].concat(wrongs.map(function (w) { return { label: w, correct: false }; })), rnd);
         } else {
           q.kind = 'input';
@@ -97,6 +99,20 @@
           q.feedback = { answer: art + ' ' + c.lemma, extra: c.grammar.plural ? 'Plural: die ' + c.grammar.plural : 'No plural' };
         }
 
+      } else if (type === 'gender') {
+        var G = { m: 'masculine', f: 'feminine', n: 'neuter' }, gg = c.grammar.gender;
+        q.options = ['m', 'f', 'n'].map(function (x) { return { label: G[x], correct: x === gg, cls: WW.ARTICLE_CLASS[{ m: 'der', f: 'die', n: 'das' }[x]] }; });
+        q.prompt = { label: 'What is the gender of this noun?', word: c.lemma, speak: c.lemma, noun: true };
+        q.feedback = { answer: G[gg] + ' (' + c.lemma + ', ' + c.grammar.genitive_sg + ')', extra: trBase || '' };
+
+      } else if (type === 'genitive') {
+        var ENDS = { 1: 'ae', 2: 'i', 3: 'is', 4: 'us', 5: 'ei' }, gen = c.grammar.genitive_sg, de = String(c.grammar.declension);
+        var stem = gen.slice(0, gen.length - ENDS[de].length), fakes = [];
+        Object.keys(ENDS).forEach(function (k) { if (k !== de) fakes.push(stem + ENDS[k]); });
+        q.options = WW.shuffle([{ label: gen, correct: true }].concat(pick(fakes, kid ? 2 : 3, rnd).map(function (w) { return { label: w, correct: false }; })), rnd);
+        q.prompt = { label: 'Which form is the genitive singular?', word: c.lemma, speak: c.lemma, noun: true };
+        q.feedback = { answer: gen, extra: 'Declension ' + de + ' · ' + (trBase || '') };
+
       } else if (type === 'recall') {
         var tr = trBase || s.kid_def;
         q.kind = 'input';
@@ -114,9 +130,9 @@
         var o = q.options[Number(value)];
         return { correct: !!(o && o.correct), given: o ? o.label : '' };
       }
-      var g = WW.norm(value);
+      var NF = WW.normFor(q.lang), g = NF(value);
       if (!g) return { correct: false, given: '' };
-      var ok = q.answers.some(function (a) { return WW.norm(a) === g; });
+      var ok = q.answers.some(function (a) { return NF(a) === g; });
       return { correct: ok, given: String(value).trim() };
     },
 
@@ -126,7 +142,7 @@
       var rnd = opts.rnd || Math.random;
       var cards = ids.map(WW.card).filter(Boolean);
       var chosen = WW.shuffle(cards, rnd).slice(0, n);
-      var order = ['meaning', 'translate', 'cloze', 'article', 'reverse', 'recall'];
+      var order = ['meaning', 'translate', 'cloze', 'article', 'gender', 'genitive', 'reverse', 'recall'];
       var out = [];
       chosen.forEach(function (c, i) {
         var avail = quiz.typesFor(c, opts);
