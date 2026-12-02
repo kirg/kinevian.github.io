@@ -1,8 +1,21 @@
 {
   "schema": "wordwise.pack/1",
-  "built": "2026-12-01",
+  "built": "2026-12-02",
   "card_schema": "wordwise.card/1",
   "languages": {
+    "en": {
+      "cards": 1454,
+      "skipped_needs_fix": 0,
+      "bytes": 3263061,
+      "bytes_gzip": 847603,
+      "layers": {},
+      "levels": {
+        "1": 307,
+        "2": 312,
+        "3": 393,
+        "4": 442
+      }
+    },
     "de": {
       "cards": 1500,
       "skipped_needs_fix": 0,
@@ -16,6 +29,23 @@
         "6": 250,
         "7": 250,
         "8": 250
+      }
+    },
+    "fr": {
+      "cards": 2421,
+      "skipped_needs_fix": 0,
+      "bytes": 5991147,
+      "bytes_gzip": 1616611,
+      "layers": {},
+      "levels": {
+        "1": 250,
+        "2": 250,
+        "3": 250,
+        "4": 250,
+        "5": 394,
+        "6": 389,
+        "7": 234,
+        "8": 404
       }
     }
   }
