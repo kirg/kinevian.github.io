@@ -50,7 +50,7 @@ def remaining(lang):
             if line.strip():
                 have.add(json.loads(line)["id"])
     rows = list(csv.DictReader(open(lp, encoding="utf-8")))
-    return [r for r in rows if f"{lang}:{r['lemma'].strip().lower()}:{r['pos']}" not in have]
+    return [r for r in rows if f"{lang}:{r['lemma'].strip().lower().replace(' ', '_')}:{r['pos']}" not in have]
 
 
 def main():
