@@ -240,3 +240,6 @@ html, body { touch-action: manipulation; -webkit-touch-callout: none; }
 .sheet-back { position: fixed; inset: 0; background: rgba(10, 14, 24, .35); z-index: 28; }
 .sheet { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 560px; max-height: 70dvh; overflow-y: auto; z-index: 30; background: var(--card); border-radius: 22px 22px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -8px 30px rgba(0, 0, 0, .25); }
 .sheet-word { font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
+
+.btn.primary[disabled] { opacity: .45; }
+.save-state.unsaved { color: var(--orange-d); font-weight: 600; }

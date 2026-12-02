@@ -555,7 +555,7 @@
       '<label class="field"><span>Answer choices: <output class="choices-out" aria-live="polite">' + (p.choices || (p.mode === 'kid' ? 3 : 4)) + '</output></span><input type="range" name="choices" min="3" max="6" step="1" value="' + (p.choices || (p.mode === 'kid' ? 3 : 4)) + '" aria-label="Number of answer choices"></label>' +
       '<fieldset class="field"><legend>Sound effects</legend>' + radio('sfx', 'on', 'On', p.sfx === false ? 'off' : 'on') + radio('sfx', 'off', 'Off', p.sfx === false ? 'off' : 'on') + '</fieldset>' +
       '<fieldset class="field"><legend>Grammar details (case tables, verb tables)</legend>' + radio('grammar', 'simple', 'Simple', p.grammar) + radio('grammar', 'full', 'Full', p.grammar) + '</fieldset>' +
-      '<button class="btn primary" type="submit">Save</button></form>';
+      '<button class="btn primary" type="submit" disabled>Save</button><p class="save-state muted small center" role="status" aria-live="polite">All changes saved</p></form>';
     h += '<section class="card stack"><h2>Profiles</h2><ul class="plain">' + o.profiles.map(function (x) {
       return '<li class="row between"><span>' + E(x.name) + (x.id === p.id ? ' <span class="muted small">(current)</span>' : '') + '</span>' + (x.id === p.id ? '' : btn('Switch', 'switch-profile', ' data-id="' + E(x.id) + '"', 'small ghost')) + '</li>';
     }).join('') + '</ul>' + btn('Add a profile', 'add-profile', '', 'ghost') + '</section>';

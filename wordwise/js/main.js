@@ -34,12 +34,25 @@
     try { if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) { /* ignore */ }
     Promise.all(jobs).then(done, done);
   }
+  /* settings: Save is only available when something changed; the line below it says where things stand */
+  function formState(f) {
+    var o = []; new FormData(f).forEach(function (v, k) { o.push(k + '=' + v); });
+    return o.sort().join('&');
+  }
+  function syncSave(f) {
+    if (!f) return;
+    if (f.getAttribute('data-initial') == null) f.setAttribute('data-initial', formState(f));
+    var dirty = formState(f) !== f.getAttribute('data-initial'), btn = f.querySelector('button[type=submit]'), st = f.querySelector('.save-state');
+    ui.settingsDirty = dirty;
+    if (btn) btn.disabled = !dirty;
+    if (st) { st.textContent = dirty ? 'You have changes that are not saved yet' : 'All changes saved'; st.classList.toggle('unsaved', dirty); }
+  }
   /* a short confirmation at the bottom of the screen */
   var flashTimer = null;
   function flash(text) {
     ui.toast = text; render();
     if (flashTimer) clearTimeout(flashTimer);
-    flashTimer = setTimeout(function () { ui.toast = ''; render(); }, 2600);
+    flashTimer = setTimeout(function () { ui.toast = ''; var t = document.querySelector('.toast'); if (t) t.remove(); }, 2600);
   }
   /* small sound effects made with the browser's audio (no files): a chime, a buzz and a fanfare */
   var sfx = {
@@ -516,6 +529,7 @@
     if (sheetHtml) { var sb = app.querySelector('.sheet [data-action=sheet-close]'); if (sb && !ui.sheetFocused) { sb.focus({ preventScroll: true }); ui.sheetFocused = true; } } else ui.sheetFocused = false;
     document.title = 'WordWise';
     if (key !== ui.lastKey) { window.scrollTo(0, 0); var m = document.getElementById('main'); if (m) m.focus({ preventScroll: true }); ui.lastKey = key; }
+    var sf = document.querySelector('form[data-form="settings"]'); if (sf) syncSave(sf); else ui.settingsDirty = false;
     var inp = document.querySelector('form[data-form="answer"] input:not([disabled])');
     if (inp) inp.focus({ preventScroll: true });
   }
@@ -614,8 +628,9 @@
     if (ev.target && (ev.target.name === 'perDay' || ev.target.name === 'choices')) {
       var out = ev.target.closest('form') && ev.target.closest('form').querySelector(ev.target.name === 'perDay' ? '.perday-out' : '.choices-out');
       if (out) out.textContent = ev.target.value;
-      return;
     }
+    if (ev.target && ev.target.closest && ev.target.closest('form[data-form="settings"]')) { syncSave(ev.target.closest('form')); return; }
+    if (ev.target && (ev.target.name === 'perDay' || ev.target.name === 'choices')) return;
     if (ev.target && ev.target.id === 'q') {
       ui.query = ev.target.value; var pos = ev.target.selectionStart; render();
       var el = document.getElementById('q'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } }
@@ -623,6 +638,7 @@
   });
   document.addEventListener('change', function (ev) {
     var el = ev.target;
+    if (el && el.closest && el.closest('form[data-form="settings"]')) syncSave(el.closest('form'));
     if (el && el.name === 'langs') {
       var form = el.closest('form');
       if (form) Array.prototype.forEach.call(form.querySelectorAll('input[name="langs"]'), function (i) {
@@ -653,7 +669,7 @@
   speech.init();
   S.onSave = WW.sync.schedule;
   WW.sync.init();
-  WW.app = { render: render, ui: ui, speech: speech };
+  WW.app = { render: function () { if (ui.settingsDirty && parseRoute().name === 'options') return; render(); }, ui: ui, speech: speech };
   WW.loadContent().then(function () {
     var p = P(); if (p) WW.setSpelling(p.spelling);
     render();
