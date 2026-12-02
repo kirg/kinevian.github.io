@@ -22,8 +22,24 @@ LEVEL = {
     8: ("grades 9-10, age 14-16", "B2", "academic and formal vocabulary, nuanced and figurative words, argument and analysis words"),
     9: ("grades 11-12, age 16-18", "B2-C1", "advanced academic, literary and abstract vocabulary"),
 }
+LEARNER_LEVEL = {
+    1: ("CEFR Pre-A1", "the very first words: greetings, numbers, colours, family, everyday objects"),
+    2: ("CEFR A1", "survival vocabulary: food, home, school, hobbies, simple verbs and adjectives"),
+    3: ("CEFR A1+", "common everyday words beyond the basics: shopping, town, weather, daily routine"),
+    4: ("CEFR A2", "wider everyday vocabulary: travel, health, feelings, plans, opinions in simple form"),
+    5: ("CEFR A2+", "words for longer simple texts and conversations: experiences, stories, simple reasons"),
+    6: ("CEFR B1", "independent-user vocabulary: work, media, society, abstract ideas in simple form"),
+    7: ("CEFR B1+", "more abstract and precise vocabulary, connectors, common idioms"),
+    8: ("CEFR B2", "academic and nuanced vocabulary"),
+}
+LEARNER_THEMES = ("greetings, family, friends, school, home, food, drinks, clothes, body, animals, weather, time, numbers, colours, hobbies, "
+                  "sports, travel, town, shopping, health, feelings, nature, technology")
 DEFAULT_THEMES = ("school, science, nature, animals, food, feelings, friends, family, sports, travel, technology, media, health, "
                   "environment, history, society, thinking, arts, work, money")
+THEME_NATIVE = "Spread the words evenly across these themes within each level."
+THEME_LEARNER = ("The themes are only labels: tag each word with the closest one. Never pick a word just to fill a theme, and do not spread the words evenly. "
+                 "Choose by usefulness and frequency first: the words that appear in course books, exams and everyday reading at that level. "
+                 "No specialist vocabulary (anatomy, chemistry, hunting, obscure crafts) and no rare words. Each level must clearly differ in difficulty: do not put basic words from a lower level into a higher one.")
 LANG_NAME = {"en": "English", "de": "German", "fr": "French"}
 
 TEMPLATE = """TASK FOR YOU AS AN AGENT. This is plain text work: do not use the web, do not ask me questions, make sensible choices and finish the whole job.
@@ -31,8 +47,9 @@ TEMPLATE = """TASK FOR YOU AS AN AGENT. This is plain text work: do not use the 
 I am building a vocabulary app for children and adults. Create a CSV file named `{fname}` (UTF-8) with vocabulary words for the target below.
 
 Language: {lang} ({langname})
-Track: {track}  (native = the learner already speaks the language and wants a richer vocabulary; learner = learning it as a foreign language)
-Themes (spread the words evenly across these themes within each level): {themes}
+Track: {track}  (native = the learner already speaks the language and wants a richer vocabulary; learner = learning it as a foreign language){base_note}
+Themes: {themes}
+{theme_rule}
 
 How many words, per level:
 {levels_block}
@@ -62,7 +79,8 @@ def main():
     ap.add_argument("--track", default="native", choices=["native", "learner"])
     ap.add_argument("--levels", required=True, help="comma list of WL numbers, e.g. 4,5,7,8")
     ap.add_argument("--count", type=int, default=250, help="words per level")
-    ap.add_argument("--themes", default=DEFAULT_THEMES)
+    ap.add_argument("--themes", default=None, help="comma list; default depends on the track")
+    ap.add_argument("--base", default="de", help="learner track: the learners' own language")
     ap.add_argument("--lists", help="word list CSV with words to exclude (default lists/<lang>.csv)")
     ap.add_argument("--share-with", default="<PUT THE EMAIL ADDRESS HERE>")
     ap.add_argument("--out", required=True)
@@ -73,15 +91,24 @@ def main():
     excl = []
     if lp.exists():
         excl = [r["lemma"] for r in csv.DictReader(open(lp, encoding="utf-8")) if r.get("lemma")]
-    block = "\n".join(f"- WL{wl} = {LEVEL[wl][0]} (CEFR about {LEVEL[wl][1]}): {a.count} words. Typical: {LEVEL[wl][2]}." for wl in levels)
+    learner = a.track == "learner"
+    themes = a.themes or (LEARNER_THEMES if learner else DEFAULT_THEMES)
+    if learner:
+        block = "\n".join(f"- WL{wl} = {LEARNER_LEVEL[wl][0]}: {a.count} words. Typical: {LEARNER_LEVEL[wl][1]}." for wl in levels)
+    else:
+        block = "\n".join(f"- WL{wl} = {LEVEL[wl][0]} (CEFR about {LEVEL[wl][1]}): {a.count} words. Typical: {LEVEL[wl][2]}." for wl in levels)
     extra = ""
+    if learner:
+        extra = (f"- The learners speak {LANG_NAME.get(a.base, a.base)} and are learning {LANG_NAME[a.lang]} as a foreign language (like school lessons or a language course). "
+                 "Choose the most frequent and most useful words first, the kind of words found in beginner and intermediate course books and exams for that level. "
+                 "Include some words that are false friends or cognates for a speaker of the learners' language.\n")
     if a.lang == "de":
         extra = "- For German include some separable verbs (anrufen) and common prepositions, and a few reflexive verbs where natural.\n"
     elif a.lang == "fr":
         extra = "- For French include some reflexive verbs (se souvenir) and common prepositions.\n"
     fname = f"wordlist-{a.lang}-wl{'-'.join(map(str, levels))}.csv"
-    text = TEMPLATE.format(fname=fname, lang=a.lang, langname=LANG_NAME[a.lang], track=a.track, themes=a.themes, levels_block=block,
-                           extra=extra, n_excl=len(excl), excluded=", ".join(excl) if excl else "(none yet)")
+    text = TEMPLATE.format(fname=fname, lang=a.lang, langname=LANG_NAME[a.lang], track=a.track, themes=themes, levels_block=block,
+                           extra=extra, theme_rule=THEME_LEARNER if learner else THEME_NATIVE, base_note=(f"\nBase language (the learners' own language): {a.base}" if learner else ""), n_excl=len(excl), excluded=", ".join(excl) if excl else "(none yet)")
     text += "\nShare with: " + a.share_with + "\n"
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(text, encoding="utf-8")

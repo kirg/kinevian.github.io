@@ -108,3 +108,21 @@ These forms will later be checked against dictionary data, so be exact; if unsur
 "distractors":{"meanings":["Feeling very tired.","Very angry about something.","Afraid of the dark."],"words":["gentle","brave","noisy"]},
 "cloze":[{"sentence":"The ___ puppy sniffed every corner of the room.","answer":"curious"},{"sentence":"I am ___ about what is inside the box.","answer":"curious"}],
 "image_prompt":"A kitten peeking into an open cardboard box, soft colours.","flags":[]}
+
+## 7. Learner track (when the batch header says "Track: learner" and names a "Base language")
+The learner is learning this language as a foreign language; the base language is the learner's own language (for example de).
+- `translations[<base language>]` is the most important field: the single most common everyday equivalent in the base language (nouns with their article: "das Pferd").
+- `kid_def` and `adult_def` explain the word in the word's OWN language with very simple, very common words (A1/A2 vocabulary, short sentences), even for higher levels. Never use the word itself.
+- Example sentences are in the word's own language at the CEFR level of the batch: Pre-A1/A1 at most 7 words, A2 at most 10, B1 at most 14; everyday topics (school, family, food, hobbies, travel). Their translations into the base language must be natural.
+- Write `watch_out`, `mnemonics`, the `note` of bridges and synonyms, and the `etymology` texts in the BASE language, addressed to a learner (the target-language words themselves stay in the target language). A mnemonic should connect the target word with the base language or with a picture.
+- Bridges to the base language matter most: real cognates and false friends for a speaker of the base language (e.g. English "gift" vs German "Gift").
+- Grammar fields exactly as in section 5 (French: gender, article, plural, present-tense table, auxiliary; English: plural, past forms, comparatives).
+
+## 8. Write every card yourself (no templates, no scripts)
+
+Every card must be written individually by you, as your own language-model writing. Never produce card text with a script, loop, template or formula, and never fill the same sentence frame with different words (for example "Mia saw a ___ at the park." for every noun). A checker rejects the whole file when the same sentence pattern shows up across many cards.
+- Example sentences: natural, correct for THIS word and THIS meaning, different in structure from each other and from other cards. They must make sense: a thumb cannot "live near our school"; "ice" is uncountable; a verb needs a sensible subject and object.
+- Cloze sentences: new sentences, specific to the word, not copies of the examples.
+- Etymology: the real origin if you know it; if you are not sure, say so briefly and set confidence "low". Never a placeholder like "origin not given".
+- Mnemonics and watch_out: concrete and specific to the word (a real image, a real pitfall, a real false friend). Leave watch_out empty rather than pad it.
+- kid_def is simple; adult_def adds detail and is never identical to kid_def.

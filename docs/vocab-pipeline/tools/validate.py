@@ -40,6 +40,12 @@ CASES = ["nom", "acc", "dat", "gen"]
 TARGET = re.compile(r"\[\[([^\[\]]+)\]\]")
 
 
+def WW_norm(s):
+    s = str(s or "").lower().replace("ß", "ss")
+    s = "".join(ch for ch in __import__("unicodedata").normalize("NFD", s) if __import__("unicodedata").category(ch) != "Mn")
+    return re.sub(r"[^a-z0-9 ]", "", s).strip()
+
+
 def words(text):
     return len(re.findall(r"[\w'’-]+", text or ""))
 
@@ -54,6 +60,8 @@ def check_card(c, seen):
         # forward compatible: fields starting with x_ and anything inside "ext" are allowed
         if k not in REQUIRED and k not in OPTIONAL and not k.startswith("x_"):
             w.append(f"unknown field '{k}' (use x_{k} or put it in ext)")
+    if "flags" in c and not (isinstance(c["flags"], list) and all(isinstance(f, str) for f in c["flags"])):
+        e.append("flags must be a list of short strings (it is " + type(c["flags"]).__name__ + ")")
     if "ext" in c and not isinstance(c["ext"], dict):
         e.append("ext must be an object")
     if c.get("schema") not in (None, SCHEMA):
@@ -186,7 +194,7 @@ def check_card(c, seen):
                 if bare(cases["dat"]["pl"]) != want:
                     w.append(f"de noun: dative plural is usually '{want}'")
             gsg = g.get("genitive_sg")
-            if gsg and gen in ("m", "n") and not g.get("n_declension") and gsg == lemma:
+            if gsg and gen in ("m", "n") and not g.get("n_declension") and gsg == lemma and not str(lemma).endswith(("us", "is", "os")):
                 e.append(f"de noun: masculine/neuter genitive needs -s/-es (des {lemma}s), not '{gsg}'")
             if gsg and gen == "f" and gsg != lemma:
                 w.append(f"de noun: feminine genitive is unchanged ('{lemma}'), not '{gsg}'")
@@ -250,12 +258,23 @@ def check_card(c, seen):
     for k in ("meanings", "words"):
         if len(d.get(k) or []) != 3:
             e.append(f"distractors.{k} needs exactly 3")
+    right = {WW_norm(s.get("kid_def", "")) for s in senses} | {WW_norm(s.get("adult_def", "")) for s in senses}
+    seen_m = set()
+    for m_ in d.get("meanings") or []:
+        k_ = WW_norm(m_)
+        if k_ in right:
+            e.append("a wrong answer (distractors.meanings) repeats the correct definition")
+        if k_ in seen_m:
+            e.append("distractors.meanings has the same wrong answer twice")
+        seen_m.add(k_)
     syn = {str(s.get("word", "")).lower() for s in c["synonyms"] or []}
     for x in d.get("words") or []:
         if str(x).lower() in syn or str(x).lower() == lem:
             e.append(f"distractor '{x}' is the word or a synonym")
     cl = c["cloze"] or []
-    if len(cl) != 2:
+    if len(cl) == 0 and "no_cloze" in (c.get("flags") or []):
+        w.append("no cloze sentences (the fill-the-gap question is skipped for this word)")
+    elif len(cl) != 2:
         e.append("cloze needs exactly 2")
     ex_plain = {re.sub(r"\s+", " ", TARGET.sub(r"\1", str(x.get("text", "")))).strip().lower()
                 for s in senses for x in (s.get("examples") or [])}
@@ -270,6 +289,54 @@ def check_card(c, seen):
     if r is not None and r.get("verdict") not in ("ok", "fixed", "reject"):
         e.append("review.verdict must be ok, fixed or reject")
     return e, w
+
+
+
+def _mask(text, lemma, lang=None, names=True):
+    t = re.sub(r"\[\[.*?\]\]", "_", str(text or ""))
+    if names and lang != "de":                                                 # German capitalises every noun, so only mask names elsewhere
+        t = re.sub(r"\b[A-Z][a-z\u00e0-\u00ff]+\b", "N", t)
+    if lemma:
+        t = re.sub(re.escape(str(lemma)), "_", t, flags=re.I)
+    return re.sub(r"\s+", " ", t.replace("___", "_").lower()).strip()
+
+
+def template_check(cards):
+    """File-level check for machine-templated content: the same sentence pattern copied over many cards.
+    Returns {card id: [error messages]}. A pattern is suspicious when it appears in at least max(5, 5%) of the cards."""
+    n = len(cards)
+    limit = max(5, int(0.05 * n))
+    groups = {}
+    for _, c in cards:
+        lemma = c.get("lemma")
+        sense = (c.get("senses") or [{}])[0] if isinstance(c.get("senses"), list) and c.get("senses") else {}
+        et = c.get("etymology") if isinstance(c.get("etymology"), dict) else {}
+        items = [("example", e.get("text")) for e in (sense.get("examples") or []) if isinstance(e, dict)]
+        items += [("cloze", z.get("sentence")) for z in (c.get("cloze") or []) if isinstance(z, dict)]
+        if et.get("confidence") != "low":              # an honest "origin unclear" note is allowed to repeat
+            items += [("etymology", et.get("kid")), ("etymology", et.get("adult"))]
+        items += [("mnemonic", m.get("text")) for m in (c.get("mnemonics") or []) if isinstance(m, dict)]
+        items += [("watch_out", w) for w in (c.get("watch_out") or []) if isinstance(w, str)]
+        seen_here = set()
+        for kind, text in items:
+            if not text:
+                continue
+            key = (kind, _mask(text, lemma, c.get("lang"), names=kind in ("example", "cloze")))
+            if key in seen_here or len(key[1]) < 6:
+                continue
+            seen_here.add(key)
+            groups.setdefault(key, []).append(c.get("id"))
+    out = {}
+    for (kind, pat), ids in groups.items():
+        if len(ids) >= limit:
+            for cid in ids:
+                out.setdefault(cid, []).append(("warn" if kind in ("mnemonic", "watch_out", "etymology") else "error", f"template: the same {kind} pattern ('{pat[:50]}') appears in {len(ids)} cards; write each one individually and specific to the word"))
+    same = [c.get("id") for _, c in cards if isinstance(c.get("senses"), list) and c.get("senses") and
+            str(c["senses"][0].get("kid_def", "")).strip() == str(c["senses"][0].get("adult_def", "")).strip()]
+    if len(same) >= max(10, int(0.1 * n)):
+        for cid in same:
+            out.setdefault(cid, []).append(("error", "kid_def and adult_def are identical; the adult version must add detail"))
+    return out
 
 
 def read_cards(path):
@@ -303,10 +370,13 @@ def main():
             print(f"{f}:{n}: ERROR {msg}")
             bad_lines.append(f"line {n}: {msg}")
         seen = set()
+        tmpl = template_check(cards)
         for n, c in cards:
             total += 1
             cid = c.get("id", f"line {n}")
             errs, warns = check_card(c, seen)
+            errs = errs + [m for sev, m in tmpl.get(c.get("id"), []) if sev == "error"]
+            warns = warns + [m for sev, m in tmpl.get(c.get("id"), []) if sev == "warn"]
             if a.strict:
                 errs, warns = errs + warns, []
             for x in errs:

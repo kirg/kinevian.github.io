@@ -32,12 +32,18 @@ PREFACE = ("This is a plain text-writing task. Do not use tools, apps, web searc
            "and add no commentary before or after the answer.\n\n")
 
 
+def VALIDATOR_BLOCK():
+    code = (HERE / "validate.py").read_text(encoding="utf-8")
+    return ("\n\n---\n\nFILE validate.py (save this exactly, character for character, as validate.py; it is the checker you run above):\n\n"
+            + code.rstrip() + "\n\n--- END OF FILE validate.py ---\n")
+
+
 AGENT_TASK = """TASK FOR YOU AS AN AGENT. Create a file named `{fname}` (UTF-8, one JSON object per line, no code fences, no other text in the file) with one vocabulary card for every one of the {n} words listed at the bottom, following the rules below exactly. Where the rules below say "reply with a code block", write that content to the file instead.
 
 How to work:
-- Work in a loop: write about 10 cards at a time and append them to the file. Keep a second file `progress.txt` listing the lemmas you have finished, so you can resume if you are interrupted. Do not use the web and do not ask me questions; make sensible choices and keep going until all {n} words are done. If you split the words across several helpers or parallel jobs, give EVERY helper the complete rules below, and check the merged file with validate.py at the end (separate chunks tend to drift from the rules).
-- When all cards are written: if you can run Python 3, run `python3 validate.py {fname}` (validate.py is attached or already in your workspace; run it exactly like that). Fix every line marked ERROR by rewriting only those cards in the file, then run it again, until it reports no errors (warnings may stay). If you cannot run Python or validate.py is missing, skip this step.
-- Your final chat reply must be short: how many cards were written, how many still have errors, and where the file(s) are. If you can save files to my Google Drive, also save a copy of `{fname}` there AND share that copy (view access) with the email address given on the LAST line of this message. Do NOT paste the cards into the chat.
+- Write EVERY card yourself, by hand, as your own writing: never generate card text with code, loops, templates or sentence frames (the checker rejects a file where the same sentence pattern repeats across cards, and rewriting hundreds of cards costs us both time). Work in a loop: write about 10 cards at a time and append them to the file. Keep a second file `progress.txt` listing the lemmas you have finished, so you can resume if you are interrupted. Do not use the web and do not ask me questions; make sensible choices and keep going until all {n} words are done. If you split the words across several helpers or parallel jobs, give EVERY helper the complete rules below, and check the merged file with validate.py at the end (separate chunks tend to drift from the rules).
+- When all cards are written: if you can run Python 3, run `python3 validate.py {fname}` (validate.py is included at the very end of this message under "FILE validate.py": save it exactly as validate.py in your workspace first if it is not there already). Fix every line marked ERROR by rewriting only those cards in the file, then run it again, until it reports no errors (warnings may stay). If you cannot run Python or validate.py is missing, skip this step.
+- Your final chat reply must be short: how many cards were written, how many still have errors, and where the file(s) are. If you can save files to my Google Drive, also save a copy of `{fname}` there AND share that copy (view access) with the email address given on the LAST line of this message. Do NOT paste the cards into the chat. END your reply with one single line of exactly this form, so I can copy it back: `DONE {fname} | cards: <n> | errors: <n>`; do NOT put any link in your reply (links turn into previews I cannot copy): the file name is enough, I will find the shared copy on Drive.
 
 """
 
@@ -75,6 +81,7 @@ def main():
     ap.add_argument("--content", help="folder with merged cards; words already in it are skipped")
     ap.add_argument("--limit", type=int, help="only write this many messages (for a test run)")
     ap.add_argument("--wl", type=int, help="level for rows without a wl column")
+    ap.add_argument("--base", default="de", choices=["en", "de", "fr"], help="learner track: the learner's own language (translations and notes are written in it)")
     ap.add_argument("--english", default="US", choices=["US", "UK"])
     ap.add_argument("--german", default="DE", choices=["DE", "CH"], help="German spelling: DE = ß (Germany/Austria), CH = Swiss ss")
     a = ap.parse_args()
@@ -140,7 +147,7 @@ def main():
             grp, n = allrows[i:i + step], i // step + 1
             bid = f"{a.lang}-mix-{n:03d}"
             lv = sorted({g["wl"] for g in grp})
-            lines = [f"BATCH {bid}", f"Language: {a.lang}", f"Track: {a.track}",
+            lines = [f"BATCH {bid}", f"Language: {a.lang}", f"Track: {a.track}"] + ([f"Base language: {a.base}"] if a.track == "learner" else []) + [
                      "Level: mixed. The words are grouped under level headings; use the level of the heading above each word as its wl.", "Theme: mixed"]
             if a.lang == "en":
                 lines.append(f"English spelling: {a.english}")
@@ -157,7 +164,7 @@ def main():
                       "Write one card per word following the WordWise rules. Reply with only one ```jsonl code block, one card per line, in this order."]
             body = "\n".join(lines) + "\n"
             if a.agent:
-                body = AGENT_TASK.format(fname=f"wordwise-{bid}.jsonl", n=len(grp)) + rules + "\n\n---\n\nHere is the batch:\n\n" + body + "\nShare with: " + a.share_with + "\n"
+                body = AGENT_TASK.format(fname=f"wordwise-{bid}.jsonl", n=len(grp)) + rules + "\n\n---\n\nHere is the batch:\n\n" + body + VALIDATOR_BLOCK() + "\nShare with: " + a.share_with + "\n"
             elif a.standalone:
                 body = PREFACE + rules + "\n\n---\n\nHere is the batch:\n\n" + body
             (out / f"{bid}.txt").write_text(body, encoding="utf-8")
@@ -176,8 +183,8 @@ def main():
             bid = f"{a.lang}-wl{wl}-{n:03d}"
             themes = {g["theme"] for g in grp if g["theme"]}
             theme = themes.pop() if len(themes) == 1 else ("mixed" if themes else "general")
-            lines = [f"BATCH {bid}", f"Language: {a.lang}", f"Track: {a.track}", f"Level: WL{wl} ({levels[wl]})",
-                     f"Theme: {theme}"]
+            lines = [f"BATCH {bid}", f"Language: {a.lang}", f"Track: {a.track}"] + ([f"Base language: {a.base}"] if a.track == "learner" else []) + [
+                     f"Level: WL{wl} ({levels[wl]})", f"Theme: {theme}"]
             if a.lang == "en":
                 lines.append(f"English spelling: {a.english}")
             if a.lang == "de":
@@ -192,7 +199,7 @@ def main():
                               "one card per line, in this order."]
             body = "\n".join(lines) + "\n"
             if a.agent:
-                body = AGENT_TASK.format(fname=f"wordwise-{bid}.jsonl", n=len(grp)) + rules + "\n\n---\n\nHere is the batch:\n\n" + body + "\nShare with: " + a.share_with + "\n"
+                body = AGENT_TASK.format(fname=f"wordwise-{bid}.jsonl", n=len(grp)) + rules + "\n\n---\n\nHere is the batch:\n\n" + body + VALIDATOR_BLOCK() + "\nShare with: " + a.share_with + "\n"
             elif a.standalone:
                 body = PREFACE + rules + "\n\n---\n\nHere is the batch:\n\n" + body
             (out / f"{bid}.txt").write_text(body, encoding="utf-8")

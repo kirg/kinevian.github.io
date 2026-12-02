@@ -61,23 +61,31 @@
   };
 
   WW.wordWithArticle = function (c) {
-    return (c.pos === 'noun' && c.grammar && c.grammar.article) ? c.grammar.article + ' ' + c.lemma : c.lemma;
+    var g = c.grammar || {};
+    if (c.pos !== 'noun' || !g.article) return c.lemma;
+    return g.article === "l'" ? "l'" + c.lemma : g.article + ' ' + c.lemma;
   };
-  WW.ARTICLE_CLASS = { der: 'art-m', die: 'art-f', das: 'art-n' };
+  WW.ARTICLE_CLASS = { der: 'art-m', die: 'art-f', das: 'art-n', le: 'art-m', la: 'art-f', un: 'art-m', une: 'art-f' };
+  /* colour class of a noun's article: by gender (der/le blue, die/la red, das green) */
+  WW.artClass = function (c) {
+    var g = c.grammar || {};
+    return { m: 'art-m', f: 'art-f', n: 'art-n' }[g.gender] || WW.ARTICLE_CLASS[g.article] || '';
+  };
   WW.POS_LABEL = { noun: 'noun', verb: 'verb', adjective: 'adjective', adverb: 'adverb', preposition: 'preposition',
                    conjunction: 'conjunction', pronoun: 'pronoun', interjection: 'interjection', phrase: 'phrase' };
 
   /* ---------- content ---------- */
-  WW.content = { cards: [], byId: new Map(), themes: [], loaded: false };
+  WW.LANG_NAME = { de: 'German', fr: 'French', en: 'English' };
+  WW.content = { cards: [], byId: new Map(), themesBy: {}, loadedLangs: {}, loaded: false, manifest: null, available: ['de'] };
 
-  var ARTICLES = /^(der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines)\s+/i;
+  var ARTICLES = /^(der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|le|la|les|un|une|the|a|an)\s+/i;
   function addForms(c) {
     var map = new Map();                       // normalized form -> surface form
     function add(x) { if (!x) return; var n = WW.norm(x); if (n && !map.has(n)) map.set(n, String(x)); }
     function addTokens(x) {
       if (!x) return;
       String(x).split(/[ ,\/]+/).forEach(function (p) {
-        if (p && !/^(der|die|das|den|dem|des|ich|du|er|sie|wir|ihr|es|am|haben|sein)$/i.test(p)) add(p);
+        if (p && !/^(der|die|das|den|dem|des|ich|du|er|sie|wir|ihr|es|am|haben|sein|more|most|le|la|les|je|tu|il|nous|vous|ils)$/i.test(p)) add(p);
       });
     }
     var g = c.grammar || {};
@@ -89,78 +97,131 @@
         ['sg', 'pl'].forEach(function (n) { if (row[n]) add(String(row[n]).replace(ARTICLES, '')); });
       });
     } else if (c.pos === 'verb') {
-      [g.present_3sg, g.preterite_3sg].forEach(function (x) { if (x) add(String(x).split(' ')[0]); });
-      add(g.participle);
+      [g.present_3sg, g.preterite_3sg, g.third_person, g.past].forEach(function (x) { if (x) add(String(x).split(' ')[0]); });
+      add(g.participle); add(g.past_participle);
       Object.keys(g.present || {}).forEach(function (p) { if (g.present[p]) add(String(g.present[p]).split(' ')[0]); });
     } else if (c.pos === 'adjective') {
       addTokens(g.comparative); addTokens(g.superlative);
+      [g.masc_sg, g.fem_sg, g.masc_pl, g.fem_pl, g.before_vowel].forEach(add);
     }
     c._formMap = map;
     c._lemmaN = WW.norm(c.lemma);
-    var en = [];
-    (c.senses || []).forEach(function (s) { var t = (s.translations && s.translations.en) || ''; t.split(/[;,\/]/).forEach(function (p) { en.push(WW.norm(p.replace(/^to /, ''))); }); });
-    c._en = en.filter(Boolean);
+    var tr = [];                               // normalized translations in the other languages, for lookup by meaning
+    (c.senses || []).forEach(function (s) {
+      Object.keys(s.translations || {}).forEach(function (l) {
+        if (l === c.lang) return;
+        String(s.translations[l] || '').split(/[;,\/]/).forEach(function (p) { tr.push(WW.norm(p.replace(/^(to |der |die |das |le |la |l'|un |une )/i, ''))); });
+      });
+    });
+    c._tr = tr.filter(Boolean);
+    c._en = c._tr;
   }
 
-  WW.setCards = function (text) {
-    var cards = [];
+  function reindex() {
+    var cards = WW.content.cards;
+    WW.content.byId = new Map(cards.map(function (c) { return [c.id, c]; }));
+    var by = {};
+    cards.forEach(function (c) { var t = by[c.lang] || (by[c.lang] = {}); (c.themes || []).forEach(function (x) { t[x] = 1; }); });
+    WW.content.themesBy = {};
+    Object.keys(by).forEach(function (l) { WW.content.themesBy[l] = Object.keys(by[l]).sort(); });
+    WW.content.loaded = true;
+  }
+
+  /* add the cards of one pack file (replaces already loaded cards of the same language) */
+  WW.addCards = function (text) {
+    var cards = [], langs = {};
     String(text).split('\n').forEach(function (line) {
       line = line.trim();
       if (!line) return;
-      try { var c = JSON.parse(line); if (c && c.id && c.lemma) cards.push(c); } catch (e) { /* skip a broken line */ }
+      try { var c = JSON.parse(line); if (c && c.id && c.lemma && c.lang) { cards.push(c); langs[c.lang] = 1; } } catch (e) { /* skip a broken line */ }
     });
-    WW.content.cards = cards;
-    WW.content.byId = new Map(cards.map(function (c) { return [c.id, c]; }));
-    var themes = {};
-    cards.forEach(function (c) { addForms(c); (c.themes || []).forEach(function (t) { themes[t] = (themes[t] || 0) + 1; }); });
-    WW.content.themes = Object.keys(themes).sort();
-    WW.content.loaded = true;
+    WW.content.cards = WW.content.cards.filter(function (c) { return !langs[c.lang]; });
+    cards.forEach(function (c) { addForms(c); WW.content.cards.push(c); });
+    Object.keys(langs).forEach(function (l) { WW.content.loadedLangs[l] = true; });
+    reindex();
     return cards.length;
   };
-
-  WW.loadContent = function () {
-    if (root.WORDWISE_DATA && root.WORDWISE_DATA.de) {          // single-file preview build
-      WW.setCards(root.WORDWISE_DATA.de);
-      return Promise.resolve(WW.content.cards.length);
-    }
-    return fetch('data/de.jsonl', { cache: 'no-cache' }).then(function (r) {
-      if (!r.ok) throw new Error('data/de.jsonl: ' + r.status);
-      return r.text();
-    }).then(function (t) { return WW.setCards(t); });
+  WW.setCards = function (text) {              // replaces everything (used by tests)
+    WW.content.cards = []; WW.content.loadedLangs = {};
+    return WW.addCards(text);
   };
+
+  /* the manifest says which languages and levels exist, without loading any cards */
+  WW.loadManifest = function () {
+    var done = function (m) {
+      WW.content.manifest = m || null; WW.content.loaded = true;
+      var langs = m && m.languages ? Object.keys(m.languages) : ['de'];
+      var order = { de: 0, fr: 1, en: 2 };
+      WW.content.available = langs.sort(function (a, b) { return (order[a] == null ? 9 : order[a]) - (order[b] == null ? 9 : order[b]); });
+      return WW.content.available;
+    };
+    if (root.WORDWISE_DATA) return Promise.resolve(done(root.WORDWISE_DATA.manifest || null));
+    return fetch('data/manifest.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(done);
+  };
+  WW.loadLanguage = function (lang) {
+    if (WW.content.loadedLangs[lang]) return Promise.resolve();
+    if (root.WORDWISE_DATA && root.WORDWISE_DATA[lang]) { WW.addCards(root.WORDWISE_DATA[lang]); return Promise.resolve(); }
+    return fetch('data/' + lang + '.jsonl', { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('data/' + lang + '.jsonl: ' + r.status);
+      return r.text();
+    }).then(function (t) { WW.addCards(t); });
+  };
+  WW.ensureLanguages = function (langs) { return Promise.all((langs || []).map(WW.loadLanguage)); };
+  WW.loadContent = WW.loadManifest;            // start-up step; the cards of a language load when a profile needs them
 
   WW.card = function (id) { return WW.content.byId.get(id); };
 
-  /* word levels (wl) as school grades, with the word counts in the loaded pack */
+  /* word levels (wl): school grades for the learner's own language, CEFR for foreign languages */
   var GRADE = { 1: 'Grade 2', 2: 'Grade 3', 3: 'Grade 4', 4: 'Grade 5', 5: 'Grade 6', 6: 'Grade 7', 7: 'Grade 8', 8: 'Grades 9-10', 9: 'Grades 11-12', 10: 'College', 11: 'Advanced', 12: 'Expert' };
   var AGE = { 1: '7-8', 2: '8-9', 3: '9-10', 4: '10-11', 5: '11-12', 6: '12-13', 7: '13-14', 8: '14-16', 9: '16-18' };
-  WW.levelLabel = function (wl) { return (GRADE[wl] || 'Level ' + wl) + ' words' + (AGE[wl] ? ' (age ' + AGE[wl] + ')' : ''); };
-  WW.levelsAvailable = function () {
-    var n = {};
-    WW.content.cards.forEach(function (c) { n[c.wl] = (n[c.wl] || 0) + 1; });
-    return Object.keys(n).map(Number).sort(function (a, b) { return a - b; }).map(function (wl) { return { wl: wl, label: WW.levelLabel(wl), count: n[wl] }; });
+  var CEFR = { 1: 'Pre-A1 (first words)', 2: 'A1 (beginner)', 3: 'A1+', 4: 'A2 (elementary)', 5: 'A2+', 6: 'B1 (intermediate)', 7: 'B1+', 8: 'B2', 9: 'B2+', 10: 'C1', 11: 'C1+', 12: 'C2' };
+  WW.levelLabel = function (wl, lang, native) {
+    if (lang && native && lang !== native) return CEFR[wl] ? 'Level ' + CEFR[wl] : 'Level ' + wl;
+    return (GRADE[wl] || 'Level ' + wl) + ' words' + (AGE[wl] ? ' (age ' + AGE[wl] + ')' : '');
   };
-  /* a profile sees the levels it chose (none chosen = all levels) */
-  WW.inLevels = function (p, c) { return !p.levels || !p.levels.length || p.levels.indexOf(c.wl) >= 0; };
+  /* levels of a language with word counts (from the manifest, else from the loaded cards) */
+  WW.levelsAvailable = function (lang, native) {
+    lang = lang || 'de';
+    var n = {}, m = WW.content.manifest && WW.content.manifest.languages && WW.content.manifest.languages[lang];
+    if (m && m.levels) Object.keys(m.levels).forEach(function (k) { n[k] = m.levels[k]; });
+    else WW.content.cards.forEach(function (c) { if (c.lang === lang) n[c.wl] = (n[c.wl] || 0) + 1; });
+    return Object.keys(n).map(Number).sort(function (a, b) { return a - b; }).map(function (wl) { return { wl: wl, label: WW.levelLabel(wl, lang, native || 'de'), count: n[wl] }; });
+  };
+  /* a profile sees the levels it chose for each language (none chosen = all levels of that language) */
+  WW.inLevels = function (p, c) {
+    if (p.langs && p.langs.indexOf(c.lang) < 0) return false;
+    var lv = (p.levelsBy || {})[c.lang];
+    return !lv || !lv.length || lv.indexOf(c.wl) >= 0;
+  };
+  /* learner = the word is in a foreign language for this profile */
+  WW.isLearner = function (p, c) { return !!c && c.lang !== (p && p.native || 'de'); };
+  /* the language shown as the main translation: the learner's own language; for native words English */
+  WW.baseLang = function (p, c) { var nat = (p && p.native) || 'de'; return c.lang !== nat ? nat : (c.lang === 'en' ? 'de' : 'en'); };
+  WW.speechLang = function (c, p) {
+    if (c.lang === 'fr') return 'fr-FR';
+    if (c.lang === 'en') return 'en-GB';
+    return p && p.spelling === 'de' ? 'de-DE' : 'de-CH';
+  };
 
   /* search by lemma, any inflected form, or English meaning. Returns [{card, via, score}] */
-  WW.search = function (q) {
+  WW.search = function (q, langs) {
     var n = WW.norm(q);
     if (!n) return [];
     var out = [];
     WW.content.cards.forEach(function (c) {
+      if (langs && langs.indexOf(c.lang) < 0) return;
       var score = 0, via = null;
       if (c._lemmaN === n) score = 100;
       else if (c._formMap.has(n)) { score = 90; via = c._formMap.get(n); }
       else if (c._lemmaN.indexOf(n) === 0) score = 70;
       else {
-        if (c._en.indexOf(n) >= 0) score = 60;
+        if (c._tr.indexOf(n) >= 0) score = 60;
         else {
           var starts = false;
           c._formMap.forEach(function (surface, key) { if (!starts && key.indexOf(n) === 0) { starts = true; via = surface; } });
           if (starts) score = 50;
           else if (n.length >= 3 && c._lemmaN.indexOf(n) > 0) score = 30;
-          else if (n.length >= 4 && c._en.some(function (e) { return e.indexOf(n) === 0; })) score = 25;
+          else if (n.length >= 4 && c._tr.some(function (e) { return e.indexOf(n) === 0; })) score = 25;
         }
       }
       if (score) out.push({ card: c, via: via && WW.norm(via) !== c._lemmaN ? via : null, score: score });

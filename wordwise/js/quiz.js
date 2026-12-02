@@ -12,16 +12,20 @@
   function firstSense(c) { return (c.senses && c.senses[0]) || {}; }
 
   var quiz = {
-    TYPE_LABEL: { meaning: 'Meaning', reverse: 'Find the word', cloze: 'Fill the gap', article: 'Article', recall: 'Write the word' },
+    TYPE_LABEL: { meaning: 'Meaning', reverse: 'Find the word', cloze: 'Fill the gap', article: 'Article', recall: 'Write the word', translate: 'Translate' },
 
     /* which question types this card supports */
     typesFor: function (c, opts) {
       opts = opts || {};
+      var native = opts.native || 'de', learner = c.lang !== native, base = WW.baseLang({ native: native }, c);
+      var hasTr = !!(firstSense(c).translations || {})[base];
       var t = ['meaning'];
+      if (learner && hasTr) t.push('translate');
       if ((c.distractors && c.distractors.words || []).length >= 2) t.push('reverse');
       if (c.cloze && c.cloze.length) t.push('cloze');
-      if (c.pos === 'noun' && c.grammar && /^(der|die|das)$/.test(c.grammar.article || '')) t.push('article');
-      if (opts.mode === 'adult' && (firstSense(c).translations || {}).en) t.push('recall');
+      var art = c.grammar && c.grammar.article;
+      if (c.pos === 'noun' && ((c.lang === 'de' && /^(der|die|das)$/.test(art || '')) || (c.lang === 'fr' && /^[mf]$/.test(c.grammar.gender || '')))) t.push('article');
+      if ((opts.mode === 'adult' || learner) && hasTr) t.push('recall');
       return t;
     },
 
@@ -29,14 +33,18 @@
     make: function (c, type, opts) {
       opts = opts || {};
       var rnd = opts.rnd || Math.random, kid = opts.mode === 'kid';
-      var s = firstSense(c);
-      var q = { id: c.id + '|' + type, cardId: c.id, type: type, kind: 'choice', prompt: {}, options: [], answers: [], feedback: {} };
+      var s = firstSense(c), native = opts.native || 'de', learner = c.lang !== native, base = WW.baseLang({ native: native }, c);
+      var trBase = (s.translations || {})[base] || '';
+      var q = { lang: c.lang, id: c.id + '|' + type, cardId: c.id, type: type, kind: 'choice', prompt: {}, options: [], answers: [], feedback: {} };
 
       if (type === 'meaning') {
-        var wrong = pick(c.distractors.meanings || [], kid ? 2 : 3, rnd);
+        var seenM = {}; seenM[WW.norm(s.kid_def)] = 1; seenM[WW.norm(s.adult_def)] = 1;
+        var wrongPool = (c.distractors.meanings || []).filter(function (m) { var k = WW.norm(m); if (seenM[k]) return false; seenM[k] = 1; return true; });
+        var wrong = pick(wrongPool, kid ? 2 : 3, rnd);
         q.options = WW.shuffle([{ label: s.kid_def, correct: true }].concat(wrong.map(function (w) { return { label: w, correct: false }; })), rnd);
         q.prompt = { label: 'What does this word mean?', word: WW.wordWithArticle(c), speak: c.lemma, pos: c.pos };
         q.feedback = { answer: s.kid_def, extra: s.adult_def };
+        if (learner && trBase) q.feedback.extra = (WW.wordWithArticle(c) + ' = ' + trBase) + (s.adult_def && s.adult_def !== s.kid_def ? ' · ' + s.adult_def : '');
 
       } else if (type === 'reverse') {
         var ws = uniqueBy((c.distractors.words || []).filter(function (w) { return WW.norm(w) !== WW.norm(c.lemma); }), WW.norm);
@@ -52,7 +60,7 @@
         q.feedback = { answer: z.answer, sentenceFilled: z.sentence.replace('___', z.answer), extra: null };
         if (style === 'choice') {
           var need = kid ? 2 : 3;
-          var others = WW.content.cards.filter(function (o) { return o.id !== c.id && o.cloze && o.cloze.length; });
+          var others = WW.content.cards.filter(function (o) { return o.lang === c.lang && o.id !== c.id && o.cloze && o.cloze.length; });
           var toAnswers = function (list) {
             return uniqueBy(list.map(function (o) { return o.cloze[0].answer; }).filter(function (a) { return WW.norm(a) !== WW.norm(z.answer); }), WW.norm);
           };
@@ -66,17 +74,35 @@
           q.prompt.hint = z.answer.length + ' letters';
         }
 
+      } else if (type === 'translate') {
+        var norm1 = function (x) { return WW.norm(String(x).split(/[;,]/)[0]); };
+        var seenT = {}; seenT[norm1(trBase)] = 1;
+        var others2 = WW.content.cards.filter(function (o) { return o.lang === c.lang && o.id !== c.id && ((o.senses[0] || {}).translations || {})[base]; });
+        var samePos = others2.filter(function (o) { return o.pos === c.pos; });
+        var poolT = (samePos.length >= 6 ? samePos : others2).map(function (o) { return o.senses[0].translations[base]; }).filter(function (x) { var k = norm1(x); if (seenT[k]) return false; seenT[k] = 1; return true; });
+        q.options = WW.shuffle([{ label: trBase, correct: true }].concat(pick(poolT, kid ? 2 : 3, rnd).map(function (w) { return { label: w, correct: false }; })), rnd);
+        q.prompt = { label: 'What does this word mean in ' + WW.LANG_NAME[base] + '?', word: WW.wordWithArticle(c), speak: c.lemma, pos: c.pos };
+        q.feedback = { answer: trBase, extra: s.kid_def };
+
       } else if (type === 'article') {
         var art = c.grammar.article;
-        q.options = ['der', 'die', 'das'].map(function (a) { return { label: a, correct: a === art, cls: WW.ARTICLE_CLASS[a] }; });
-        q.prompt = { label: 'Which article goes with this noun?', word: c.lemma, speak: c.lemma, noun: true };
-        q.feedback = { answer: art + ' ' + c.lemma, extra: c.grammar.plural ? 'Plural: die ' + c.grammar.plural : 'No plural' };
+        if (c.lang === 'fr') {
+          var fa = c.grammar.gender === 'm' ? 'le' : 'la';
+          q.options = ['le', 'la'].map(function (a) { return { label: a, correct: a === fa, cls: WW.ARTICLE_CLASS[a] }; });
+          q.prompt = { label: 'Is this noun le or la?', word: c.lemma, speak: c.lemma, noun: true };
+          q.feedback = { answer: fa + ' ' + c.lemma + (art === "l'" ? " (written l'" + c.lemma + ')' : ''), extra: c.grammar.plural ? 'Plural: les ' + c.grammar.plural : '' };
+        } else {
+          q.options = ['der', 'die', 'das'].map(function (a) { return { label: a, correct: a === art, cls: WW.ARTICLE_CLASS[a] }; });
+          q.prompt = { label: 'Which article goes with this noun?', word: c.lemma, speak: c.lemma, noun: true };
+          q.feedback = { answer: art + ' ' + c.lemma, extra: c.grammar.plural ? 'Plural: die ' + c.grammar.plural : 'No plural' };
+        }
 
       } else if (type === 'recall') {
-        var en = (s.translations && s.translations.en) || s.kid_def;
+        var tr = trBase || s.kid_def;
         q.kind = 'input';
         q.answers = [c.lemma, WW.wordWithArticle(c)];
-        q.prompt = { label: 'Write the German word', text: en, hint: 'starts with ' + WW.sp(c.lemma.charAt(0)) + ', ' + c.lemma.length + ' letters' };
+        if (c.lang === 'fr' && c.grammar && c.grammar.article && c.grammar.article !== "l'") q.answers.push(c.grammar.article + ' ' + c.lemma);
+        q.prompt = { label: 'Write the ' + WW.LANG_NAME[c.lang] + ' word', text: tr, hint: 'starts with ' + WW.sp(c.lemma.charAt(0)) + ', ' + c.lemma.length + ' letters' };
         q.feedback = { answer: WW.wordWithArticle(c), extra: s.kid_def };
       }
       return q;
@@ -100,7 +126,7 @@
       var rnd = opts.rnd || Math.random;
       var cards = ids.map(WW.card).filter(Boolean);
       var chosen = WW.shuffle(cards, rnd).slice(0, n);
-      var order = ['meaning', 'cloze', 'article', 'reverse', 'recall'];
+      var order = ['meaning', 'translate', 'cloze', 'article', 'reverse', 'recall'];
       var out = [];
       chosen.forEach(function (c, i) {
         var avail = quiz.typesFor(c, opts);
