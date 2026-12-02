@@ -60,6 +60,12 @@
       .replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
   };
 
+  /* Latin keeps every ending: no German umlaut rules (ae must not become a); u/v and i/j are treated alike, macrons ignored */
+  WW.normLatin = function (s) {
+    return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/j/g, 'i').replace(/v/g, 'u').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  };
+  WW.normFor = function (lang) { return lang === 'la' ? WW.normLatin : WW.norm; };
+
   WW.wordWithArticle = function (c) {
     var g = c.grammar || {};
     if (c.pos !== 'noun' || !g.article) return c.lemma;

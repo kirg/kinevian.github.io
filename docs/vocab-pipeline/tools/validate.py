@@ -104,7 +104,9 @@ def check_latin(c, e, w):
     pos, lemma, g = c["pos"], str(c["lemma"]), c["grammar"] if isinstance(c["grammar"], dict) else {}
     if lemma != lemma.lower():
         w.append("Latin lemma should be lower-case (unless it is a proper name)")
-    if pos == "noun":
+    if pos == "noun" and lemma in ("respublica", "res publica"):
+        w.append("la noun: res publica is a two-word compound (both parts are declined); forms are not checked")
+    elif pos == "noun":
         gender, decl, gen = g.get("gender"), str(g.get("declension")), g.get("genitive_sg")
         if gender not in ("m", "f", "n"):
             e.append("la noun: grammar.gender must be m, f or n")

@@ -325,7 +325,7 @@ def cmd_pack(a):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     manifest = {"schema": "wordwise.pack/1", "built": str(date.today()), "card_schema": "wordwise.card/1", "languages": {}}
-    for lang in LANGS:
+    for lang in LANGS + ["la"]:
         cp = Path(a.cards) / f"{lang}.jsonl"
         if not cp.exists():
             continue
