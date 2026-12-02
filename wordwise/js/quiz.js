@@ -12,7 +12,7 @@
   function firstSense(c) { return (c.senses && c.senses[0]) || {}; }
 
   var quiz = {
-    TYPE_LABEL: { meaning: 'Meaning', reverse: 'Find the word', cloze: 'Fill the gap', article: 'Article', recall: 'Write the word', translate: 'Translate' },
+    TYPE_LABEL: { meaning: 'Meaning', reverse: 'Find the word', cloze: 'Fill the gap', article: 'Article', recall: 'Write the word', translate: 'Translate', gender: 'Gender', genitive: 'Genitive' },
 
     /* which question types this card supports */
     typesFor: function (c, opts) {
@@ -25,6 +25,8 @@
       if (c.cloze && c.cloze.length) t.push('cloze');
       var art = c.grammar && c.grammar.article;
       if (c.pos === 'noun' && ((c.lang === 'de' && /^(der|die|das)$/.test(art || '')) || (c.lang === 'fr' && /^[mf]$/.test(c.grammar.gender || '')))) t.push('article');
+      if (c.lang === 'la' && c.pos === 'noun' && c.grammar && /^[mfn]$/.test(c.grammar.gender || '')) t.push('gender');
+      if (c.lang === 'la' && c.pos === 'noun' && c.grammar && c.grammar.genitive_sg && /^[1-5]$/.test(String(c.grammar.declension))) t.push('genitive');
       if ((opts.mode === 'adult' || learner) && hasTr) t.push('recall');
       return t;
     },
@@ -97,6 +99,20 @@
           q.feedback = { answer: art + ' ' + c.lemma, extra: c.grammar.plural ? 'Plural: die ' + c.grammar.plural : 'No plural' };
         }
 
+      } else if (type === 'gender') {
+        var G = { m: 'masculine', f: 'feminine', n: 'neuter' }, gg = c.grammar.gender;
+        q.options = ['m', 'f', 'n'].map(function (x) { return { label: G[x], correct: x === gg, cls: WW.ARTICLE_CLASS[{ m: 'der', f: 'die', n: 'das' }[x]] }; });
+        q.prompt = { label: 'What is the gender of this noun?', word: c.lemma, speak: c.lemma, noun: true };
+        q.feedback = { answer: G[gg] + ' (' + c.lemma + ', ' + c.grammar.genitive_sg + ')', extra: trBase || '' };
+
+      } else if (type === 'genitive') {
+        var ENDS = { 1: 'ae', 2: 'i', 3: 'is', 4: 'us', 5: 'ei' }, gen = c.grammar.genitive_sg, de = String(c.grammar.declension);
+        var stem = gen.slice(0, gen.length - ENDS[de].length), fakes = [];
+        Object.keys(ENDS).forEach(function (k) { if (k !== de) fakes.push(stem + ENDS[k]); });
+        q.options = WW.shuffle([{ label: gen, correct: true }].concat(pick(fakes, kid ? 2 : 3, rnd).map(function (w) { return { label: w, correct: false }; })), rnd);
+        q.prompt = { label: 'Which form is the genitive singular?', word: c.lemma, speak: c.lemma, noun: true };
+        q.feedback = { answer: gen, extra: 'Declension ' + de + ' · ' + (trBase || '') };
+
       } else if (type === 'recall') {
         var tr = trBase || s.kid_def;
         q.kind = 'input';
@@ -126,7 +142,7 @@
       var rnd = opts.rnd || Math.random;
       var cards = ids.map(WW.card).filter(Boolean);
       var chosen = WW.shuffle(cards, rnd).slice(0, n);
-      var order = ['meaning', 'translate', 'cloze', 'article', 'reverse', 'recall'];
+      var order = ['meaning', 'translate', 'cloze', 'article', 'gender', 'genitive', 'reverse', 'recall'];
       var out = [];
       chosen.forEach(function (c, i) {
         var avail = quiz.typesFor(c, opts);

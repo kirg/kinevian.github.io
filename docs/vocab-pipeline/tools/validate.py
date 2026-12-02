@@ -16,7 +16,8 @@ import re
 import sys
 from pathlib import Path
 
-LANGS = {"en", "de", "fr"}
+LANGS = {"en", "de", "fr", "la"}
+CORE = {"en", "de", "fr"}           # languages whose translations every card must carry (Latin cards: de and en; fr is optional)
 POS = {"noun", "verb", "adjective", "adverb", "preposition", "conjunction",
        "pronoun", "interjection", "phrase"}
 CEFR = {"A1", "A2", "B1", "B2", "C1", "C2"}
@@ -50,6 +51,139 @@ def words(text):
     return len(re.findall(r"[\w'’-]+", text or ""))
 
 
+
+# ---------------------------------------------------------------- Latin grammar
+LA_GEN = {"1": "ae", "2": "i", "3": "is", "4": "us", "5": "ei"}
+LA_CASES = ["nom", "gen", "dat", "acc", "abl"]
+
+
+def la_noun_forms(lemma, gender, decl, gen):
+    """Acceptable forms (sets) per (case, number) for a Latin noun, from the lemma and the genitive."""
+    end = LA_GEN[decl]
+    if not gen.endswith(end):
+        return None
+    st = gen[: -len(end)]
+    L = lemma
+    f = {}
+    def put(c, n, *xs):
+        f[(c, n)] = set(xs)
+    if decl == "1":
+        put("nom", "sg", L); put("gen", "sg", st + "ae"); put("dat", "sg", st + "ae"); put("acc", "sg", st + "am"); put("abl", "sg", st + "a")
+        put("nom", "pl", st + "ae"); put("gen", "pl", st + "arum"); put("dat", "pl", st + "is", st + "abus"); put("acc", "pl", st + "as"); put("abl", "pl", st + "is", st + "abus")
+    elif decl == "2" and gender == "n":
+        put("nom", "sg", L); put("gen", "sg", st + "i"); put("dat", "sg", st + "o"); put("acc", "sg", L); put("abl", "sg", st + "o")
+        put("nom", "pl", st + "a"); put("gen", "pl", st + "orum"); put("dat", "pl", st + "is"); put("acc", "pl", st + "a"); put("abl", "pl", st + "is")
+    elif decl == "2":
+        put("nom", "sg", L); put("gen", "sg", st + "i"); put("dat", "sg", st + "o"); put("acc", "sg", st + "um"); put("abl", "sg", st + "o")
+        put("nom", "pl", st + "i"); put("gen", "pl", st + "orum"); put("dat", "pl", st + "is"); put("acc", "pl", st + "os"); put("abl", "pl", st + "is")
+    elif decl == "4" and gender == "n":
+        put("nom", "sg", L); put("gen", "sg", st + "us"); put("dat", "sg", st + "u"); put("acc", "sg", L); put("abl", "sg", st + "u")
+        put("nom", "pl", st + "ua"); put("gen", "pl", st + "uum"); put("dat", "pl", st + "ibus"); put("acc", "pl", st + "ua"); put("abl", "pl", st + "ibus")
+    elif decl == "4":
+        put("nom", "sg", L); put("gen", "sg", st + "us"); put("dat", "sg", st + "ui", st + "u"); put("acc", "sg", st + "um"); put("abl", "sg", st + "u")
+        put("nom", "pl", st + "us"); put("gen", "pl", st + "uum"); put("dat", "pl", st + "ibus", st + "ubus"); put("acc", "pl", st + "us"); put("abl", "pl", st + "ibus", st + "ubus")
+    elif decl == "5":
+        put("nom", "sg", L); put("gen", "sg", st + "ei"); put("dat", "sg", st + "ei"); put("acc", "sg", st + "em"); put("abl", "sg", st + "e")
+        put("nom", "pl", st + "es"); put("gen", "pl", st + "erum"); put("dat", "pl", st + "ebus"); put("acc", "pl", st + "es"); put("abl", "pl", st + "ebus")
+    else:                                   # third declension: only the safe forms are checked strictly
+        st = gen[:-2]
+        put("nom", "sg", L); put("gen", "sg", st + "is"); put("dat", "sg", st + "i"); put("abl", "sg", st + "e", st + "i")
+        put("acc", "sg", L, st + "em")
+        put("nom", "pl", st + "es", st + "a", st + "ia"); put("gen", "pl", st + "um", st + "ium"); put("dat", "pl", st + "ibus")
+        put("acc", "pl", st + "es", st + "is", st + "a", st + "ia"); put("abl", "pl", st + "ibus")
+    return f
+
+
+LA_VERB_ENDINGS = {"1": ("o", "as", "at", "amus", "atis", "ant"), "2": ("eo", "es", "et", "emus", "etis", "ent"),
+                   "3": ("o", "is", "it", "imus", "itis", "unt"), "3io": ("io", "is", "it", "imus", "itis", "iunt"),
+                   "4": ("io", "is", "it", "imus", "itis", "iunt")}
+LA_PERSONS = ["1sg", "2sg", "3sg", "1pl", "2pl", "3pl"]
+
+
+def check_latin(c, e, w):
+    pos, lemma, g = c["pos"], str(c["lemma"]), c["grammar"] if isinstance(c["grammar"], dict) else {}
+    if lemma != lemma.lower():
+        w.append("Latin lemma should be lower-case (unless it is a proper name)")
+    if pos == "noun":
+        gender, decl, gen = g.get("gender"), str(g.get("declension")), g.get("genitive_sg")
+        if gender not in ("m", "f", "n"):
+            e.append("la noun: grammar.gender must be m, f or n")
+        if decl not in LA_GEN:
+            e.append("la noun: grammar.declension must be 1, 2, 3, 4 or 5")
+        if not gen:
+            e.append("la noun: grammar.genitive_sg missing")
+        if decl in LA_GEN and gen:
+            if not str(gen).endswith(LA_GEN[decl]):
+                e.append(f"la noun: genitive '{gen}' does not match declension {decl} (ends in -{LA_GEN[decl]})")
+            elif gender in ("m", "f", "n"):
+                if decl == "1" and gender != "f" and lemma not in {"nauta", "agricola", "poeta", "incola", "pirata", "scriba", "advena", "collega", "auriga", "sagitta"}:
+                    w.append("la noun: first-declension nouns are feminine except for a few (nauta, agricola, poeta…)")
+                if decl == "5" and gender != "f" and lemma not in {"dies", "meridies"}:
+                    w.append("la noun: fifth-declension nouns are feminine (dies is the usual exception)")
+                if decl == "2" and lemma.endswith("um") and gender != "n":
+                    e.append("la noun: second-declension -um nouns are neuter")
+                if decl == "2" and lemma.endswith("us") and gender == "n" and lemma not in {"vulgus", "virus", "pelagus"}:
+                    e.append("la noun: second-declension -us nouns are masculine")
+                forms = la_noun_forms(lemma, gender, decl, str(gen))
+                cases = g.get("cases")
+                if not isinstance(cases, dict):
+                    e.append("la noun: grammar.cases needs nom, gen, dat, acc, abl with sg and pl (null if none)")
+                elif forms:
+                    for k in LA_CASES:
+                        row = cases.get(k)
+                        if not isinstance(row, dict) or "sg" not in row or "pl" not in row:
+                            e.append(f"la noun: grammar.cases.{k} needs sg and pl (null if none)")
+                            continue
+                        for num in ("sg", "pl"):
+                            val = row[num]
+                            if val and val not in forms[(k, num)]:
+                                (e if decl != "3" or k in ("gen", "dat") or num == "sg" else w).append(
+                                    f"la noun: {k} {num} '{val}' is not the regular form (expected {'/'.join(sorted(forms[(k, num)]))})")
+    elif pos == "verb":
+        parts, conj = g.get("principal_parts"), str(g.get("conjugation"))
+        if not isinstance(parts, list) or not 3 <= len(parts) <= 4 or not all(isinstance(x, str) for x in parts):
+            e.append("la verb: grammar.principal_parts must be a list of 3 or 4 strings (present, infinitive, perfect, supine/participle)")
+            return
+        if conj not in ("1", "2", "3", "3io", "4", "irregular", "deponent"):
+            e.append("la verb: grammar.conjugation must be 1, 2, 3, 3io, 4, irregular or deponent")
+        if parts[0] != lemma:
+            e.append("la verb: principal_parts[0] must be the lemma (1st person singular present)")
+        inf = parts[1]
+        if conj == "1" and not inf.endswith("are"):
+            e.append("la verb: 1st conjugation infinitive ends in -are")
+        if conj == "4" and not inf.endswith("ire"):
+            e.append("la verb: 4th conjugation infinitive ends in -ire")
+        if conj in ("2", "3", "3io") and not inf.endswith("ere"):
+            e.append(f"la verb: conjugation {conj} infinitive ends in -ere")
+        if conj in LA_VERB_ENDINGS and inf.endswith("re"):
+            pres = g.get("present")
+            if not isinstance(pres, dict) or any(k not in pres for k in LA_PERSONS):
+                e.append("la verb: grammar.present needs 1sg 2sg 3sg 1pl 2pl 3pl (present active)")
+            else:
+                st = inf[:-3]
+                for k, end in zip(LA_PERSONS, LA_VERB_ENDINGS[conj]):
+                    if pres[k] != st + end:
+                        e.append(f"la verb: present {k} should be '{st + end}', not '{pres[k]}'")
+        if conj == "deponent" and not lemma.endswith("or"):
+            e.append("la verb: a deponent verb's lemma ends in -or")
+    elif pos == "adjective":
+        forms, decl = g.get("forms"), str(g.get("declension"))
+        if decl not in ("1-2", "3"):
+            e.append("la adjective: grammar.declension must be '1-2' or '3'")
+        if not isinstance(forms, dict) or any(k not in forms for k in ("m", "f", "n")):
+            e.append("la adjective: grammar.forms needs m, f and n (nominative singular)")
+        else:
+            if forms["m"] != lemma:
+                e.append("la adjective: forms.m must be the lemma")
+            if decl == "1-2" and not (forms["f"].endswith("a") and forms["n"].endswith("um")):
+                e.append("la adjective: 1st/2nd declension feminine ends in -a and neuter in -um")
+            if decl == "3" and not g.get("genitive_sg"):
+                e.append("la adjective: third-declension adjectives need genitive_sg")
+    elif pos == "preposition":
+        if g.get("governs") not in ("acc", "abl", "acc/abl"):
+            e.append("la preposition: grammar.governs must be acc, abl or acc/abl")
+
+
 def check_card(c, seen):
     """Return (errors, warnings) for one card."""
     e, w = [], []
@@ -70,7 +204,8 @@ def check_card(c, seen):
         return e, w
 
     lang, pos, lemma, wl = c["lang"], c["pos"], c["lemma"], c["wl"]
-    others = sorted(LANGS - {lang})
+    others = ["de", "en"] if lang == "la" else sorted(CORE - {lang})
+    bridge_langs = sorted(LANGS - {lang})
     if lang not in LANGS:
         e.append(f"lang must be one of {sorted(LANGS)}")
     if pos not in POS:
@@ -86,6 +221,10 @@ def check_card(c, seen):
     if c["id"] in seen:
         e.append("duplicate id in this file")
     seen.add(c["id"])
+    if lang == "la" and re.search(r"[āēīōūĀĒĪŌŪ]", str(lemma)):
+        e.append("Latin lemma: no macrons in the lemma (put long vowels in ipa only)")
+    if lang == "la" and re.search(r"[jJ]", str(lemma)):
+        e.append("Latin lemma: write i, not j (school spelling: v for the consonant, i for both)")
     if lang == "de" and pos == "noun" and lemma[:1] != lemma[:1].upper():
         e.append("German noun lemma must be capitalised")
     if re.match(r"^(der|die|das|le|la|les|l'|the|a|an)\s", str(lemma), re.I):
@@ -229,6 +368,9 @@ def check_card(c, seen):
             if not g.get(k):
                 e.append(f"en verb: grammar.{k} missing")
 
+    if lang == "la":
+        check_latin(c, e, w)
+
     # etymology
     et = c["etymology"] or {}
     if et.get("confidence") not in ("high", "medium", "low"):
@@ -238,8 +380,8 @@ def check_card(c, seen):
 
     # bridges
     for b in c["bridges"] or []:
-        if b.get("lang") not in others:
-            e.append(f"bridge to '{b.get('lang')}' must be to {others}")
+        if b.get("lang") not in bridge_langs:
+            e.append(f"bridge to '{b.get('lang')}' must be to {bridge_langs}")
         if b.get("type") not in BRIDGE_TYPES:
             e.append(f"bridge type '{b.get('type')}' not allowed")
         if b.get("type") in ("false_friend", "literal", "shared_root") and not b.get("note"):

@@ -75,7 +75,7 @@
                    conjunction: 'conjunction', pronoun: 'pronoun', interjection: 'interjection', phrase: 'phrase' };
 
   /* ---------- content ---------- */
-  WW.LANG_NAME = { de: 'German', fr: 'French', en: 'English' };
+  WW.LANG_NAME = { de: 'German', fr: 'French', en: 'English', la: 'Latin' };
   WW.content = { cards: [], byId: new Map(), themesBy: {}, loadedLangs: {}, loaded: false, manifest: null, available: ['de'] };
 
   var ARTICLES = /^(der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|le|la|les|un|une|the|a|an)\s+/i;
@@ -90,7 +90,18 @@
     }
     var g = c.grammar || {};
     add(c.lemma);
-    if (c.pos === 'noun') {
+    if (c.lang === 'la') {
+      if (c.pos === 'noun') {
+        add(g.genitive_sg);
+        Object.keys(g.cases || {}).forEach(function (k) { var r = g.cases[k] || {}; add(r.sg); add(r.pl); });
+      } else if (c.pos === 'verb') {
+        (g.principal_parts || []).forEach(add);
+        Object.keys(g.present || {}).forEach(function (k) { add(g.present[k]); });
+      } else if (c.pos === 'adjective') {
+        Object.keys(g.forms || {}).forEach(function (k) { add(g.forms[k]); });
+        add(g.genitive_sg);
+      }
+    } else if (c.pos === 'noun') {
       addTokens(g.plural); addTokens(g.genitive_sg);
       Object.keys(g.cases || {}).forEach(function (k) {
         var row = g.cases[k] || {};
@@ -151,7 +162,7 @@
     var done = function (m) {
       WW.content.manifest = m || null; WW.content.loaded = true;
       var langs = m && m.languages ? Object.keys(m.languages) : ['de'];
-      var order = { de: 0, fr: 1, en: 2 };
+      var order = { de: 0, fr: 1, en: 2, la: 3 };
       WW.content.available = langs.sort(function (a, b) { return (order[a] == null ? 9 : order[a]) - (order[b] == null ? 9 : order[b]); });
       return WW.content.available;
     };
@@ -175,7 +186,9 @@
   var GRADE = { 1: 'Grade 2', 2: 'Grade 3', 3: 'Grade 4', 4: 'Grade 5', 5: 'Grade 6', 6: 'Grade 7', 7: 'Grade 8', 8: 'Grades 9-10', 9: 'Grades 11-12', 10: 'College', 11: 'Advanced', 12: 'Expert' };
   var AGE = { 1: '7-8', 2: '8-9', 3: '9-10', 4: '10-11', 5: '11-12', 6: '12-13', 7: '13-14', 8: '14-16', 9: '16-18' };
   var CEFR = { 1: 'Pre-A1 (first words)', 2: 'A1 (beginner)', 3: 'A1+', 4: 'A2 (elementary)', 5: 'A2+', 6: 'B1 (intermediate)', 7: 'B1+', 8: 'B2', 9: 'B2+', 10: 'C1', 11: 'C1+', 12: 'C2' };
+  var LATIN = { 1: 'Year 1, first half', 2: 'Year 1, second half', 3: 'Year 2, first half', 4: 'Year 2, second half', 5: 'Year 3, first half', 6: 'Year 3, second half', 7: 'Year 4, first half (authors)', 8: 'Year 4, second half (authors)' };
   WW.levelLabel = function (wl, lang, native) {
+    if (lang === 'la') return 'Latin ' + (LATIN[wl] || 'level ' + wl);
     if (lang && native && lang !== native) return CEFR[wl] ? 'Level ' + CEFR[wl] : 'Level ' + wl;
     return (GRADE[wl] || 'Level ' + wl) + ' words' + (AGE[wl] ? ' (age ' + AGE[wl] + ')' : '');
   };
@@ -198,6 +211,7 @@
   /* the language shown as the main translation: the learner's own language; for native words English */
   WW.baseLang = function (p, c) { var nat = (p && p.native) || 'de'; return c.lang !== nat ? nat : (c.lang === 'en' ? 'de' : 'en'); };
   WW.speechLang = function (c, p) {
+    if (c.lang === 'la') return 'it-IT';          // no Latin voice exists on phones: Italian is the closest
     if (c.lang === 'fr') return 'fr-FR';
     if (c.lang === 'en') return 'en-GB';
     return p && p.spelling === 'de' ? 'de-DE' : 'de-CH';
