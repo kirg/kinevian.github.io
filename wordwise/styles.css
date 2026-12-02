@@ -191,3 +191,11 @@ input[type="range"] { width: 100%; min-height: 36px; accent-color: var(--blue); 
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 12px 20px; border-radius: 999px; font-weight: 600; z-index: 20; max-width: calc(100% - 32px); box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 .pill.score { padding: 4px 12px; font-size: 14px; gap: 4px; color: var(--green-d); background: var(--green-l); border-color: transparent; white-space: nowrap; }
 .choices-out { font-weight: 700; color: var(--blue-d); }
+
+/* level test result */
+.ladder { display: flex; flex-direction: column; gap: 8px; }
+.ladder li { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 48px; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 12px; }
+.ladder li.on { background: var(--blue-l); }
+.lad-l { font-size: 14px; overflow-wrap: anywhere; }
+.lad-bar { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; } .lad-bar i { display: block; height: 100%; background: var(--green); }
+.lad-p { font-size: 13px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
