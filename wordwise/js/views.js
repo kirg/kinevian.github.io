@@ -523,6 +523,9 @@
     h += '<section class="card stack"><h2>Sound</h2>' + (p.langs || ['de']).map(function (l) { var t = { de: 'Guten Tag! Das ist ein Test.', fr: 'Bonjour ! Ceci est un test.', en: 'Hello! This is a test.', la: 'Salve, discipule! Hoc est experimentum.' }[l]; return btn(ICON.sound + ' Test the ' + LN[l] + ' voice', 'speak', ' data-lang="' + l + '" data-text="' + t + '"', 'ghost'); }).join('') +
       '<p class="muted small" id="voice-info">' + E(o.voiceInfo || '') + '</p></section>';
     h += '<section class="card stack"><h2>Danger zone</h2>' + btn('Delete this profile', 'delete-profile', '', 'ghost danger') + '</section>';
+    h += '<section class="card stack"><h2>About this version</h2><p>' + E(o.versionText || 'Version unknown') + '</p>' +
+      '<p class="muted small">If something you changed is not showing, update the app: it clears the saved copy of the files on this device (your progress is kept) and reloads.</p>' +
+      btn('Update the app now', 'refresh-app', '', 'ghost') + '</section>';
     h += '<p class="muted small center">WordWise prototype · ' + E(o.cardCount) + ' words, written with AI and checked by scripts</p>';
     return h;
   };
