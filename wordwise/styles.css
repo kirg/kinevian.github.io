@@ -199,3 +199,37 @@ input[type="range"] { width: 100%; min-height: 36px; accent-color: var(--blue); 
 .lad-l { font-size: 14px; overflow-wrap: anywhere; }
 .lad-bar { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; } .lad-bar i { display: block; height: 100%; background: var(--green); }
 .lad-p { font-size: 13px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* language tabs */
+.langtabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin: 0 -2px; overflow-x: auto; }
+.langtab { flex: 1 1 0; min-width: 72px; font: inherit; font-weight: 600; font-size: 15px; padding: 12px 8px 10px; background: none; border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px; color: var(--muted); cursor: pointer; white-space: nowrap; border-radius: 12px 12px 0 0; }
+.langtab:hover { background: var(--blue-l); }
+.langtab.on { color: var(--blue-d); border-bottom-color: var(--blue); background: var(--card); }
+
+/* background colour swatches */
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatch { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
+.swatch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.swatch span { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line2); display: block; }
+.swatch input:checked + span { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-l), 0 0 0 5px var(--blue); }
+.swatch input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 3px; }
+.swatch small { font-size: 12px; color: var(--muted); }
+
+/* light background choices (dark mode keeps its own colours) */
+@media (prefers-color-scheme: light) {
+  :root[data-bg="white"]:not([data-theme="dark"]) { --bg: #FFFFFF; --line: #E6E6E6; --shadow: #E6E6E6; }
+  :root[data-bg="sky"]:not([data-theme="dark"]) { --bg: #E8F1FB; --line: #D2E0F2; --shadow: #D2E0F2; }
+  :root[data-bg="mint"]:not([data-theme="dark"]) { --bg: #E6F4EA; --line: #CFE5D6; --shadow: #CFE5D6; }
+  :root[data-bg="rose"]:not([data-theme="dark"]) { --bg: #FBEAF0; --line: #F0D3DE; --shadow: #F0D3DE; }
+  :root[data-bg="lilac"]:not([data-theme="dark"]) { --bg: #EFEAFB; --line: #DDD4F2; --shadow: #DDD4F2; }
+  :root[data-bg="sun"]:not([data-theme="dark"]) { --bg: #FFF6D6; --line: #F2E6B8; --shadow: #F2E6B8; }
+}
+:root[data-theme="light"][data-bg="white"] { --bg: #FFFFFF; --line: #E6E6E6; --shadow: #E6E6E6; }
+:root[data-theme="light"][data-bg="sky"] { --bg: #E8F1FB; --line: #D2E0F2; --shadow: #D2E0F2; }
+:root[data-theme="light"][data-bg="mint"] { --bg: #E6F4EA; --line: #CFE5D6; --shadow: #CFE5D6; }
+:root[data-theme="light"][data-bg="rose"] { --bg: #FBEAF0; --line: #F0D3DE; --shadow: #F0D3DE; }
+:root[data-theme="light"][data-bg="lilac"] { --bg: #EFEAFB; --line: #DDD4F2; --shadow: #DDD4F2; }
+:root[data-theme="light"][data-bg="sun"] { --bg: #FFF6D6; --line: #F2E6B8; --shadow: #F2E6B8; }
+
+/* no pinch or double-tap zoom inside the app */
+html, body { touch-action: manipulation; -webkit-touch-callout: none; }

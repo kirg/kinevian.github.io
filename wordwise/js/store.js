@@ -22,6 +22,7 @@
   function upgrade(p) {
     if (!p.native) p.native = 'de';
     if (!p.trLangs) p.trLangs = p.translations ? [p.native] : [];            // languages to show translations in (the child's own language by default)
+    if (!p.bg) p.bg = 'cream';
     if (p.sfx == null) p.sfx = true;                                         // sound effects
     if (!p.langs || !p.langs.length) p.langs = ['de'];
     if (!p.levelsBy) { p.levelsBy = {}; if (p.levels && p.levels.length) p.levelsBy.de = p.levels.map(Number); }

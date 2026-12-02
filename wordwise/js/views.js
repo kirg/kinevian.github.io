@@ -43,8 +43,8 @@
   /* the language the learner is working on (each language is its own stream: plan, review, tests, progress) */
   V.langBar = function (langs, cur) {
     if (!langs || langs.length < 2) return '';
-    return '<div class="filters langbar" role="group" aria-label="Language">' + langs.map(function (l) {
-      return '<button type="button" class="fchip' + (l === cur ? ' on' : '') + '" data-action="set-lang" data-lang="' + l + '"' + (l === cur ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' + E(LN[l] || l) + '</button>';
+    return '<div class="langtabs" role="tablist" aria-label="Language">' + langs.map(function (l) {
+      return '<button type="button" role="tab" class="langtab' + (l === cur ? ' on' : '') + '" data-action="set-lang" data-lang="' + l + '" aria-selected="' + (l === cur) + '">' + E(LN[l] || l) + '</button>';
     }).join('') + '</div>';
   };
 
@@ -101,6 +101,13 @@
       var on = (p.trLangs || []).indexOf(l) >= 0;
       return '<label class="radio sm"><input type="checkbox" name="trLangs" value="' + l + '"' + (on ? ' checked' : '') + '><span>' + E(LN[l] || l) + (l === p.native ? ' <small>(own language)</small>' : '') + '</span></label>';
     }).join('') + '<small class="muted">Words in another language always show their meaning in your own language.</small></fieldset>';
+  };
+  var BGS = [['cream', 'Cream', '#F6F4EE'], ['white', 'White', '#FFFFFF'], ['sky', 'Sky', '#E8F1FB'], ['mint', 'Mint', '#E6F4EA'], ['rose', 'Rose', '#FBEAF0'], ['lilac', 'Lilac', '#EFEAFB'], ['sun', 'Sun', '#FFF6D6']];
+  V.bgField = function (cur) {
+    cur = cur || 'cream';
+    return '<fieldset class="field"><legend>Background colour (light mode)</legend><div class="swatches">' + BGS.map(function (b) {
+      return '<label class="swatch"><input type="radio" name="bg" value="' + b[0] + '"' + (cur === b[0] ? ' checked' : '') + '><span style="background:' + b[2] + '" title="' + b[1] + '"></span><small>' + b[1] + '</small></label>';
+    }).join('') + '</div></fieldset>';
   };
   V.perDayField = function (val) {
     val = Math.max(1, Math.min(20, parseInt(val, 10) || 5));
@@ -390,6 +397,7 @@
   V.learnCard = function (o) {
     var h = '<header class="sess-head"><a class="icon-btn" href="#home" data-action="quit" aria-label="Leave">' + ICON.close + '</a>' + V.progressBar(o.i, o.total) +
       '<span class="muted small">' + (o.i + 1) + ' of ' + o.total + '</span></header>';
+    if (o.i > 0) h += '<p><button type="button" class="link" data-action="back-card">← Previous word (change my answer)</button></p>';
     h += V.wordCard(o.card, o);
     h += '<div class="bottom-actions">' + btn('I already knew this', 'knew', '', 'ghost') + btn(o.last ? 'Quiz me' : 'Next word', 'next', '', 'primary') + '</div>';
     return h;
@@ -405,6 +413,7 @@
           '<span lang="de"><b>' + T(r.word) + '</b>' + (r.detail ? '<small>' + T(r.detail) + '</small>' : '') + '</span></li>';
       }).join('') + '</ul></section>';
     }
+    if (o.redoIds && o.redoIds.length) h += '<p class="center"><button type="button" class="link" data-action="redo-known">Oops, I did not know ' + (o.redoIds.length === 1 ? 'this word' : 'these words') + ' (learn ' + (o.redoIds.length === 1 ? 'it' : 'them') + ' now)</button></p>';
     h += '<div class="bottom-actions">' + (o.extra || '') + btn('Back home', 'home', '', 'primary') + '</div></section>';
     return h;
   };
@@ -433,6 +442,7 @@
       (o.next ? ' · next review ' + E(o.next) : '') + '</span></header>';
     h += V.wordCard(o.card, o);
     if (o.status === 'new') h += '<div class="bottom-actions">' + btn('Add to my words', 'introduce', ' data-id="' + E(o.card.id) + '"', 'primary') + '</div>';
+    else if (o.known) h += '<div class="bottom-actions">' + btn('I did not know this word', 'unknow', ' data-id="' + E(o.card.id) + '"', 'ghost') + '</div>';
     return h;
   };
 
@@ -503,6 +513,7 @@
       '<fieldset class="field"><legend>German spelling</legend>' + radio('spelling', 'ch', 'Swiss (ss)', p.spelling) + radio('spelling', 'de', 'Standard (ß)', p.spelling) + '</fieldset>' +
       V.langFields(o, p) +
       V.perDayField(p.perDay) +
+      V.bgField(p.bg) +
       V.trField(p, o.languages) +
       '<label class="field"><span>Answer choices: <output class="choices-out" aria-live="polite">' + (p.choices || (p.mode === 'kid' ? 3 : 4)) + '</output></span><input type="range" name="choices" min="3" max="6" step="1" value="' + (p.choices || (p.mode === 'kid' ? 3 : 4)) + '" aria-label="Number of answer choices"></label>' +
       '<fieldset class="field"><legend>Sound effects</legend>' + radio('sfx', 'on', 'On', p.sfx === false ? 'off' : 'on') + radio('sfx', 'off', 'Off', p.sfx === false ? 'off' : 'on') + '</fieldset>' +
