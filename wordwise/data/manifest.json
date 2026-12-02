@@ -4,16 +4,20 @@
   "card_schema": "wordwise.card/1",
   "languages": {
     "en": {
-      "cards": 1454,
+      "cards": 2449,
       "skipped_needs_fix": 0,
-      "bytes": 3263061,
-      "bytes_gzip": 847603,
+      "bytes": 5936179,
+      "bytes_gzip": 1607579,
       "layers": {},
       "levels": {
         "1": 307,
         "2": 312,
         "3": 393,
-        "4": 442
+        "4": 442,
+        "5": 247,
+        "6": 249,
+        "7": 250,
+        "8": 249
       }
     },
     "de": {
