@@ -20,6 +20,20 @@
     try { localStorage.setItem('wordwise.lang.' + p.id, l); } catch (e) { /* optional */ }
     ui.query = ''; ui.filter = 'all'; render();
   }
+  /* which version of the app this is: build number and the time it was built, in the device's own time */
+  function versionText() {
+    var v = window.WW_VERSION; if (!v) return 'Version unknown';
+    var d = new Date(v.builtAt), when = isNaN(d) ? v.builtAt : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    var man = WW.content.manifest && WW.content.manifest.built ? ' · word data of ' + WW.content.manifest.built : '';
+    return 'Build ' + v.build + ' · ' + when + man;
+  }
+  function refreshApp() {
+    var done = function () { location.reload(); };
+    var jobs = [];
+    try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) { /* ignore */ }
+    try { if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) { /* ignore */ }
+    Promise.all(jobs).then(done, done);
+  }
   /* a short confirmation at the bottom of the screen */
   var flashTimer = null;
   function flash(text) {
@@ -470,11 +484,12 @@
       if (r.name === 'words') html = wordsHTML();
       else if (r.name === 'tests') html = testsHTML();
       else if (r.name === 'progress') html = progressHTML();
-      else if (r.name === 'options') html = V.settings(Object.assign({ p: p, sync: WW.sync.state, profiles: S.profiles(), voiceInfo: speech.info(), cardCount: WW.content.cards.length }, langOpts()));
+      else if (r.name === 'options') html = V.settings(Object.assign({ p: p, sync: WW.sync.state, profiles: S.profiles(), voiceInfo: speech.info(), cardCount: WW.content.cards.length, versionText: versionText() }, langOpts()));
       else { r.name = 'home'; html = homeHTML(); }
       key = r.name;
     }
     if (nav && r.name !== 'options') html = V.langBar(p.langs, curLang()) + html;
+    if (r.name === 'home' && window.WW_VERSION) html += '<p class="muted small center">Build ' + WW_VERSION.build + '</p>';
     app.innerHTML = V.layout(html, { nav: nav, route: r.name, toast: ui.toast });
     document.title = 'WordWise';
     if (key !== ui.lastKey) { window.scrollTo(0, 0); var m = document.getElementById('main'); if (m) m.focus({ preventScroll: true }); ui.lastKey = key; }
@@ -491,6 +506,7 @@
     if (!el || el.tagName === 'INPUT') return;
     var a = el.getAttribute('data-action'), p = P();
     switch (a) {
+      case 'refresh-app': refreshApp(); break;
       case 'start-placement': startPlacement(); break;
       case 'idk': if (ui.session && ui.session.kind === 'placement') answerPlacement(null); break;
       case 'apply-level': applyLevel(parseInt(el.getAttribute('data-wl'), 10)); break;
