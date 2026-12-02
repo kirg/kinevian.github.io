@@ -323,6 +323,7 @@
       '<div class="pill streak">' + ICON.flame + ' ' + o.streak + (o.streak === 1 ? ' day' : ' days') + '</div></header>';
     if (o.theme) h += '<p class="banner">This week\'s theme: <b>' + E(o.theme) + '</b>' + (o.levelText ? ' <span class="muted">· ' + E(o.levelText) + '</span>' : '') + '</p>';
 
+    if (o.offerPlacement) h += '<section class="card"><h2>Not sure about the level?</h2><p class="muted">Take a short level test and the app picks the right words for you.</p>' + btn('Find my level', 'start-placement', '', 'ghost') + '</section>';
     var todays = '<div class="slots">' + o.today.map(function (w) {
       return '<div class="slot ' + (w.done ? 'done' : '') + '"><span class="n">' + (w.done ? ICON.check : '?') + '</span><span class="w" lang="de">' + (w.done ? V.wordHTML(w.card) : 'new word') + '</span></div>';
     }).join('') + '</div>';
@@ -372,6 +373,7 @@
         (q.prompt.hint && !a ? '<p class="muted small">Hint: ' + T(q.prompt.hint) + '</p>' : '');
     }
 
+    if (!a && o.idk) h += '<p class="center"><button type="button" class="link" data-action="idk">I don\'t know this one</button></p>';
     if (a && o.showFeedback) {
       var fb = q.feedback || {}, filled = fb.sentenceFilled;
       h += '<div class="feedback ' + (a.correct ? 'good' : 'bad') + '" role="status"><p class="fb-head">' + (a.correct ? ({ de: 'Richtig! Correct.', fr: 'Correct !', en: 'Correct!' }[q.lang] || 'Correct!') : 'Not quite.') + '</p>' +
@@ -435,8 +437,21 @@
   };
 
   /* ---------- tests ---------- */
+  /* result of the level test: a ladder of levels with the share answered right, and a recommendation */
+  V.placementResult = function (o) {
+    var h = '<section class="summary"><h1 class="title">Your level in ' + E(LN[o.lang] || o.lang) + '</h1>' +
+      '<p class="lead">Best fit: <b>' + E(o.est.label) + '</b></p>' +
+      '<section class="card stack"><h2>How you did</h2><ul class="ladder">' + o.rows.map(function (r) {
+        var pct = r.n ? Math.round(r.ok / r.n * 100) : 0;
+        return '<li class="' + (r.wl === o.est.wl ? 'on' : '') + '"><span class="lad-l">' + E(r.label) + '</span><span class="lad-bar"><i style="width:' + pct + '%"></i></span><span class="lad-p">' + (r.n ? r.ok + ' / ' + r.n : '–') + '</span></li>';
+      }).join('') + '</ul><p class="muted small">New words come from the level where you get most, but not all, of them right.</p></section>' +
+      btn('Start learning at ' + E(o.est.label), 'apply-level', ' data-wl="' + o.est.wl + '"', 'primary big') +
+      btn('Keep my current levels', 'home', '', 'ghost') + '</section>';
+    return h;
+  };
   V.tests = function (o) {
     var h = '<header class="top"><h1 class="title">Tests</h1></header>';
+    h += '<section class="card"><h2>Find my level</h2><p class="muted">A short test of about 12 questions that gets harder or easier as you answer. Then the app sets the right level for ' + E(o.langName || 'this language') + '.</p>' + btn('Start the level test', 'start-placement', '', 'ghost') + '</section>';
     if (o.learned < 4) {
       h += '<section class="card"><p>Learn at least 4 words first. Then you can test yourself here.</p></section>';
     } else {

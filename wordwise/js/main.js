@@ -203,6 +203,55 @@
     runnerInit(s, entries.map(function (e) { var x = { q: e.q }; x.q.srsType = e.srsType; return x; }));
     go('#session');
   }
+  /* ---------- level test: a short adaptive test that finds the right starting level of a language ---------- */
+  var PLACEMENT_QUESTIONS = 12;
+  function startPlacement() {
+    var p = P(), lang = curLang();
+    var levels = WW.levelsAvailable(lang, p.native || 'de').filter(function (l) { return l.count >= 8; });
+    if (levels.length < 2) { flash('There is only one level in this language'); return; }
+    ui.session = { kind: 'placement', lang: lang, levels: levels, idx: Math.floor((levels.length - 1) * 0.4), asked: 0, max: PLACEMENT_QUESTIONS, seen: {}, stats: {}, here: [], q: null };
+    nextPlacementQuestion(); go('#session');
+  }
+  function nextPlacementQuestion() {
+    var s = ui.session, p = P(), lv = s.levels[s.idx].wl, tries = 0, card = null;
+    var pool = WW.content.cards.filter(function (c) { return c.lang === s.lang && c.wl === lv && c.pos !== 'phrase' && (c.distractors || {}).meanings && !s.seen[c.id]; });
+    if (!pool.length) pool = WW.content.cards.filter(function (c) { return c.lang === s.lang && c.wl === lv && !s.seen[c.id]; });
+    card = pool[Math.floor(Math.random() * pool.length)];
+    if (!card) { finishPlacement(); return; }
+    s.seen[card.id] = 1;
+    var types = quiz.typesFor(card, qOpts()), type = types.indexOf('translate') >= 0 ? 'translate' : 'meaning';
+    s.q = quiz.make(card, type, qOpts({ choices: 4 }));
+    s.q.wl = lv;
+  }
+  function answerPlacement(value) {
+    var s = ui.session, q = s.q, res = value == null ? { correct: false } : quiz.check(q, value);
+    var st = s.stats[q.wl] || (s.stats[q.wl] = { ok: 0, n: 0 }); st.n++; if (res.correct) st.ok++;
+    s.here.push(res.correct ? 1 : 0); s.asked++;
+    var h = s.here, up = false, down = false;                      // two answers at a level decide; a split needs a third
+    if (h.length >= 2) {
+      var sum = h.reduce(function (a, b) { return a + b; }, 0);
+      if (sum === h.length) up = true; else if (sum === 0) down = true; else if (h.length >= 3) { if (sum * 2 > h.length) up = true; else down = true; }
+    }
+    if (up && s.idx < s.levels.length - 1) { s.idx++; s.here = []; }
+    else if (down && s.idx > 0) { s.idx--; s.here = []; }
+    else if (up || down) s.here = [];                              // already at the end of the ladder
+    if (s.asked >= s.max) { finishPlacement(); return; }
+    nextPlacementQuestion(); render();
+  }
+  function finishPlacement() {
+    var s = ui.session, p = P();
+    var rows = s.levels.map(function (l) { var st = s.stats[l.wl] || { ok: 0, n: 0 }; return { wl: l.wl, label: l.label, ok: st.ok, n: st.n }; });
+    var est = null;
+    rows.forEach(function (r) { if (r.n >= 2 && r.ok / r.n >= 0.6) est = r; });          // the highest level answered mostly right
+    if (!est) est = rows.filter(function (r) { return r.n > 0; })[0] || rows[0];
+    ui.summary = { placement: { lang: s.lang, rows: rows, est: { wl: est.wl, label: est.label } } };
+    sfx.play('done'); ui.session = null; go('#summary');
+  }
+  function applyLevel(wl) {
+    var p = P(), lang = ui.summary && ui.summary.placement ? ui.summary.placement.lang : curLang();
+    p.levelsBy = p.levelsBy || {}; p.levelsBy[lang] = [wl]; p.settingsAt = Date.now();
+    refreshPlans(p); S.save(); ui.summary = null; go('#home'); flash('Level set: ' + WW.levelLabel(wl, lang, p.native));
+  }
   function startTest(scope, n, kind) {
     var p = P(), ids = testPool(p, scope), qs;
     if (kind === 'spell') {
@@ -223,6 +272,7 @@
 
   function answerQuestion(value, givenIndex) {
     var s = ui.session, p = P();
+    if (s.kind === 'placement') { answerPlacement(value); return; }
     if (s.kind === 'test') {
       var q = s.questions[s.i], res = quiz.check(q, value);
       s.answers.push({ q: q, correct: res.correct, given: res.given });
@@ -341,7 +391,7 @@
       p: p, greeting: hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening', streak: S.streak(p, t), theme: weekTheme(t),
       levelText: ((p.levelsBy[curLang()] || []).length === 1) ? WW.levelLabel(p.levelsBy[curLang()][0], curLang(), p.native) : '',
       today: plan.map(function (id) { return { card: WW.card(id), done: !!p.introduced[id] }; }),
-      due: due, reviewMax: REVIEW_MAX[p.mode], learned: c.learned, mastered: c.mastered
+      due: due, reviewMax: REVIEW_MAX[p.mode], learned: c.learned, mastered: c.mastered, offerPlacement: c.learned === 0 && WW.levelsAvailable(curLang(), p.native || 'de').length > 1
     });
   }
   function wordsHTML() {
@@ -356,7 +406,7 @@
   function testsHTML() {
     var p = P(), l = curLang(), ids = testPool(p, 'all');
     var hist = p.tests.filter(function (t) { return (t.lang || p.langs[0]) === l; });
-    return V.tests({ learned: ids.length, counts: { week: testPool(p, 'week').length, all: ids.length, weak: testPool(p, 'weak').length }, history: hist.slice(0, 6) });
+    return V.tests({ langName: WW.LANG_NAME[l], learned: ids.length, counts: { week: testPool(p, 'week').length, all: ids.length, weak: testPool(p, 'weak').length }, history: hist.slice(0, 6) });
   }
   function dayStat(p, d) {
     var l = curLang(), x = p.days[d + '|' + l];
@@ -399,6 +449,8 @@
       if (!s) { go('#home'); return; }
       if (s.kind === 'learn' && s.phase === 'cards') {
         html = V.learnCard(Object.assign({ card: WW.card(s.ids[s.i]), i: s.i, total: s.ids.length, last: s.i === s.ids.length - 1 }, cardOpts()));
+      } else if (s.kind === 'placement') {
+        html = V.question({ q: s.q, idx: s.asked, total: s.max, answered: null, mode: p.mode, showFeedback: false, noSpeak: false, tag: 'Level test', idk: true });
       } else if (s.kind === 'test') {
         html = V.question({ q: s.questions[s.i], idx: s.i, total: s.questions.length, answered: null, mode: p.mode, showFeedback: false, noSpeak: false, tag: 'Test', score: { ok: s.answers.filter(function (a) { return a.correct; }).length, done: s.answers.length } });
       } else {
@@ -408,7 +460,7 @@
       key = 'session' + (s.i || s.pos || 0) + (s.phase || '');
     } else if (r.name === 'summary') {
       if (!ui.summary) { go('#home'); return; }
-      html = V.summary(ui.summary); key = 'summary';
+      html = ui.summary.placement ? V.placementResult(ui.summary.placement) : V.summary(ui.summary); key = 'summary';
     } else if (r.name === 'word') {
       var c = WW.card(r.arg);
       if (!c) { go('#words'); return; }
@@ -439,6 +491,9 @@
     if (!el || el.tagName === 'INPUT') return;
     var a = el.getAttribute('data-action'), p = P();
     switch (a) {
+      case 'start-placement': startPlacement(); break;
+      case 'idk': if (ui.session && ui.session.kind === 'placement') answerPlacement(null); break;
+      case 'apply-level': applyLevel(parseInt(el.getAttribute('data-wl'), 10)); break;
       case 'set-lang': setLang(el.getAttribute('data-lang')); break;
       case 'speak': speech.speak(el.getAttribute('data-text'), parseFloat(el.getAttribute('data-rate')) || 0, el.getAttribute('data-lang') || null); break;
       case 'start-learn': startLearn(ensurePlan(p).filter(function (id) { return !p.introduced[id]; })); break;
