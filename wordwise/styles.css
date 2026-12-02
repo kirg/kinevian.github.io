@@ -184,3 +184,10 @@ details.more .sec { padding: 12px 0; border-top: 1px solid var(--line); border-r
 }
 
 [hidden] { display: none !important; }
+
+/* slider and confirmation message */
+input[type="range"] { width: 100%; min-height: 36px; accent-color: var(--blue); }
+.perday-out { font-weight: 700; color: var(--blue-d); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 12px 20px; border-radius: 999px; font-weight: 600; z-index: 20; max-width: calc(100% - 32px); box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.pill.score { padding: 4px 12px; font-size: 14px; gap: 4px; color: var(--green-d); background: var(--green-l); border-color: transparent; white-space: nowrap; }
+.choices-out { font-weight: 700; color: var(--blue-d); }

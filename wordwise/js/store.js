@@ -21,8 +21,14 @@
   /* older profiles only knew German: give them the language fields */
   function upgrade(p) {
     if (!p.native) p.native = 'de';
+    if (!p.trLangs) p.trLangs = p.translations ? [p.native] : [];            // languages to show translations in (the child's own language by default)
+    if (p.sfx == null) p.sfx = true;                                         // sound effects
     if (!p.langs || !p.langs.length) p.langs = ['de'];
     if (!p.levelsBy) { p.levelsBy = {}; if (p.levels && p.levels.length) p.levelsBy.de = p.levels.map(Number); }
+    /* one learning stream per language: a day's plan is stored under "date|lang" (older profiles had just "date") */
+    Object.keys(p.plan || {}).forEach(function (k) {
+      if (k.indexOf('|') < 0) { var nk = k + '|' + p.langs[0]; if (!p.plan[nk]) p.plan[nk] = p.plan[k]; delete p.plan[k]; }
+    });
     return p;
   }
   Object.keys(db.profiles).forEach(function (k) { upgrade(db.profiles[k]); });
@@ -44,7 +50,7 @@
         id: id, name: (o.name || 'Learner').trim() || 'Learner', mode: o.mode === 'adult' ? 'adult' : 'kid',
         spelling: o.spelling === 'de' ? 'de' : 'ch', perDay: o.perDay || 3,
         native: o.native || 'de', langs: (o.langs && o.langs.length ? o.langs : ['de']), levelsBy: o.levelsBy || {},
-        translations: o.mode === 'adult', grammar: o.mode === 'adult' ? 'full' : 'simple',
+        translations: o.mode === 'adult', trLangs: o.mode === 'adult' ? [o.native || 'de'] : [], sfx: true, choices: null, grammar: o.mode === 'adult' ? 'full' : 'simple',
         createdAt: Date.now(), settingsAt: Date.now(), cards: {}, introduced: {}, plan: {}, days: {}, tests: []
       };
       db.profiles[id] = p; db.activeId = id; store.save();
@@ -82,14 +88,17 @@
     },
 
     /* ----- daily activity log ----- */
-    logDay: function (p, add, now) {
+    /* counted twice: under the plain date (streak, totals) and under "date|lang" (progress of that language) */
+    logDay: function (p, add, now, lang) {
       var d = WW.todayStr(now);
-      var day = p.days[d] || (p.days[d] = { answered: 0, correct: 0, learned: 0 });
-      Object.keys(add).forEach(function (k) { day[k] = (day[k] || 0) + add[k]; });
+      [d].concat(lang ? [d + '|' + lang] : []).forEach(function (key) {
+        var day = p.days[key] || (p.days[key] = { answered: 0, correct: 0, learned: 0 });
+        Object.keys(add).forEach(function (k) { day[k] = (day[k] || 0) + add[k]; });
+      });
     },
     streak: function (p, now) {
       var n = 0, t = WW.startOfDay(now);
-      var active = function (ts) { var d = p.days[WW.todayStr(ts)]; return d && (d.answered > 0 || d.learned > 0); };
+      var active = function (ts) { var d = p.days[WW.todayStr(ts)]; return d && (d.answered > 0 || d.learned > 0); };   // any language counts
       if (!active(t)) t -= WW.DAY;               // today not done yet: count from yesterday
       while (active(t)) { n++; t -= WW.DAY; }
       return n;
