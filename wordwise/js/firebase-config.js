@@ -1,9 +1,9 @@
-/* Firebase web config for Google sign-in and sync. Leave as null to keep the app fully local.
-   To turn sync on: create a Firebase project (see docs/firebase-setup.md in the repository) and paste its web app config here.
-   These values are not secret (every visitor's browser receives them); access is controlled by the Firestore rules. */
-window.WW_FIREBASE = null;
-/* Example:
+/* Firebase web config for Google sign-in and sync. Set to null to keep the app fully local.
+   These values are not secret (every visitor's browser receives them); access is controlled by the Firestore rules
+   in wordwise/firebase/firestore.rules. Setup guide: docs/firebase-setup.md */
 window.WW_FIREBASE = {
-  apiKey: "...", authDomain: "your-project.firebaseapp.com", projectId: "your-project", appId: "..."
+  apiKey: "AIzaSyAyipQfbS3IKbx2V6319NtEOrLafBAuR58",
+  authDomain: "wordwise-family-6bc50.firebaseapp.com",
+  projectId: "wordwise-family-6bc50",
+  appId: "1:469586584327:web:865f11afcaf06722a01ba2"
 };
-*/
