@@ -48,6 +48,41 @@
     }).join('') + '</div>';
   };
 
+  /* text in which every word that is itself a word in the collection can be tapped to see its meaning */
+  V.linkify = function (text, lang, self, withMarks) {
+    var fmt = lang === 'de' ? T : E, re = /[\p{L}][\p{L}'’\-]*/gu;
+    var parts = String(text == null ? '' : text).split(/(\[\[[^\]]+\]\])/);
+    return parts.map(function (seg) {
+      var mk = seg.match(/^\[\[([^\]]+)\]\]$/);
+      if (mk) return withMarks ? '<b class="hl">' + fmt(mk[1]) + '</b>' : fmt(mk[1]);
+      var out = '', last = 0, m;
+      re.lastIndex = 0;
+      while ((m = re.exec(seg))) {
+        var card = WW.lookup(lang, m[0], self);
+        out += fmt(seg.slice(last, m.index));
+        out += card ? '<button type="button" class="xw" data-action="lookup" data-lang="' + lang + '" data-w="' + E(m[0]) + '">' + fmt(m[0]) + '</button>' : fmt(m[0]);
+        last = m.index + m[0].length;
+      }
+      return out + fmt(seg.slice(last));
+    }).join('');
+  };
+  /* the language a definition is written in (Latin cards are explained in German) */
+  V.defLang = function (c) { return c.lang === 'la' ? 'de' : c.lang; };
+
+  /* small sheet with a word's meaning: opens over the current page, so a learning session is not interrupted */
+  V.sheet = function (o) {
+    var c = o.card, s = (c.senses || [])[0] || {}, kid = o.mode === 'kid', dl = V.defLang(c);
+    var nat = o.native || 'de', base = WW.baseLang({ native: nat }, c), tr = (s.translations || {})[base];
+    var h = '<div class="sheet-back" data-action="sheet-close"></div><section class="sheet" role="dialog" aria-modal="true" aria-label="Meaning of ' + E(c.lemma) + '">' +
+      '<div class="row between"><h2 class="sheet-word" lang="' + c.lang + '">' + V.wordHTML(c) + '</h2><div class="row gap">' +
+      speakBtn(c.lemma, 'Listen', 0, c.lang) + '<button type="button" class="icon-btn" data-action="sheet-close" aria-label="Close">' + ICON.close + '</button></div></div>' +
+      '<p class="muted small">' + E(WW.POS_LABEL[c.pos] || c.pos) + (tr && c.lang !== nat ? ' · ' + E(tr) : '') + '</p>' +
+      '<p class="def" lang="' + dl + '">' + V.linkify(kid ? s.kid_def : (s.adult_def || s.kid_def), dl, c) + '</p>';
+    if ((s.examples || [])[0]) h += '<p class="muted small" lang="' + c.lang + '">' + V.linkify(s.examples[0].text, c.lang, c, true) + '</p>';
+    h += '<div class="row gap wrap">' + (o.canBack ? btn('Back', 'sheet-back', '', 'small ghost') : '') + (o.canOpen ? btn('Open the full card', 'sheet-open', ' data-id="' + E(c.id) + '"', 'small') : '') + '</div></section>';
+    return h;
+  };
+
   /* ---------- layout ---------- */
   V.layout = function (inner, o) {
     o = o || {};
@@ -58,7 +93,7 @@
         return '<a href="#' + it[0] + '" class="tab' + (o.route === it[0] ? ' on' : '') + '"' + (o.route === it[0] ? ' aria-current="page"' : '') + '>' + ICON.nav[it[0]] + '<span>' + it[1] + '</span></a>';
       }).join('') + '</nav>';
     }
-    return '<div class="shell' + (o.nav ? ' has-nav' : '') + '"><main id="main" tabindex="-1">' + inner + '</main>' + nav + (o.toast ? '<div class="toast" role="status">' + E(o.toast) + '</div>' : '') + '</div>';
+    return '<div class="shell' + (o.nav ? ' has-nav' : '') + '"><main id="main" tabindex="-1">' + inner + '</main>' + nav + (o.toast ? '<div class="toast" role="status">' + E(o.toast) + '</div>' : '') + (o.sheet || '') + '</div>';
   };
 
   V.loading = function (msg) { return '<div class="center-msg"><p>' + E(msg || 'Loading…') + '</p></div>'; };
@@ -263,8 +298,10 @@
       '<button type="button" class="btn small ghost" data-action="speak" data-lang="' + c.lang + '" data-text="' + E(c.lemma) + '" data-rate="0.6">Slow</button></div></header>';
 
     /* meaning */
-    var meaning = '<p class="def" lang="de">' + T(kid ? s.kid_def : s.adult_def) + '</p>';
-    if (!kid && s.kid_def) meaning += '<p class="muted small" lang="de">' + T(s.kid_def) + '</p>';
+    var dl = V.defLang(c), lk = o.links !== false;
+    var L = function (text, lang, withMarks) { return lk ? V.linkify(text, lang, c, withMarks) : (lang === 'de' ? T : E)(text); };
+    var meaning = '<p class="def" lang="de">' + L(kid ? s.kid_def : s.adult_def, dl) + '</p>';
+    if (!kid && s.kid_def) meaning += '<p class="muted small" lang="de">' + L(s.kid_def, dl) + '</p>';
     var nat = o.native || 'de', learner = c.lang !== nat, base = WW.baseLang({ native: nat }, c), trl = o.trl || [], showTr = trl.length > 0 || learner;
     var trLangs = function (tr) {                    // learners see their own language; others see every other language
       return Object.keys(tr || {}).filter(function (l) { return l !== c.lang && tr[l] && (trl.indexOf(l) >= 0 || (learner && l === base)); }).sort(function (x, y) { return (y === base) - (x === base); });
@@ -274,13 +311,13 @@
       if (trs.length) meaning += '<p class="tr">' + trs.join(' · ') + '</p>';
     }
     h += sec('Meaning', meaning);
-    if (kid && s.adult_def) more += sec('In more detail', '<p lang="de">' + T(s.adult_def) + '</p>');
+    if (kid && s.adult_def) more += sec('In more detail', '<p lang="de">' + L(s.adult_def, dl) + '</p>');
 
     /* examples */
     h += sec('Examples', '<ul class="examples">' + (s.examples || []).map(function (e) {
       var tr = '';
       if (showTr && e.translations) tr = '<div class="tr">' + trLangs(e.translations).map(function (l) { return E(e.translations[l]); }).join(' · ') + '</div>';
-      return '<li>' + speakBtn(WW.plainMarks(e.text), 'Listen to the sentence', 0, c.lang) + '<div><div lang="de">' + WW.hl(e.text) + '</div>' + tr + '</div></li>';
+      return '<li>' + speakBtn(WW.plainMarks(e.text), 'Listen to the sentence', 0, c.lang) + '<div><div lang="de">' + L(e.text, c.lang, true) + '</div>' + tr + '</div></li>';
     }).join('') + '</ul>');
 
     /* word story */

@@ -506,7 +506,14 @@
     }
     if (nav && r.name !== 'options') html = V.langBar(p.langs, curLang()) + html;
     if (r.name === 'home' && window.WW_VERSION) html += '<p class="muted small center">Build ' + WW_VERSION.build + '</p>';
-    app.innerHTML = V.layout(html, { nav: nav, route: r.name, toast: ui.toast });
+    var sheetHtml = '';
+    if (ui.sheet && ui.sheet.key && ui.sheet.key !== key) ui.sheet = null;           // moving on to another page or word closes the sheet
+    if (ui.sheet && ui.sheet.stack.length) {
+      var sc = WW.card(ui.sheet.stack[ui.sheet.stack.length - 1]);
+      if (sc) sheetHtml = V.sheet({ card: sc, mode: p.mode, native: p.native || 'de', canBack: ui.sheet.stack.length > 1, canOpen: r.name !== 'session' });
+    }
+    app.innerHTML = V.layout(html, { nav: nav, route: r.name, toast: ui.toast, sheet: sheetHtml });
+    if (sheetHtml) { var sb = app.querySelector('.sheet [data-action=sheet-close]'); if (sb && !ui.sheetFocused) { sb.focus({ preventScroll: true }); ui.sheetFocused = true; } } else ui.sheetFocused = false;
     document.title = 'WordWise';
     if (key !== ui.lastKey) { window.scrollTo(0, 0); var m = document.getElementById('main'); if (m) m.focus({ preventScroll: true }); ui.lastKey = key; }
     var inp = document.querySelector('form[data-form="answer"] input:not([disabled])');
@@ -523,6 +530,14 @@
     var a = el.getAttribute('data-action'), p = P();
     switch (a) {
       case 'refresh-app': refreshApp(); break;
+      case 'lookup': {
+        var hit = WW.lookup(el.getAttribute('data-lang'), el.getAttribute('data-w'), null);
+        if (hit) { ui.sheet = ui.sheet || { stack: [], key: ui.lastKey }; if (ui.sheet.stack[ui.sheet.stack.length - 1] !== hit.id) ui.sheet.stack.push(hit.id); render(); }
+        break;
+      }
+      case 'sheet-close': ui.sheet = null; render(); break;
+      case 'sheet-back': if (ui.sheet) { ui.sheet.stack.pop(); if (!ui.sheet.stack.length) ui.sheet = null; render(); } break;
+      case 'sheet-open': { var oid = el.getAttribute('data-id'); ui.sheet = null; go('#word-' + encodeURIComponent(oid)); break; }
       case 'back-card': learnBack(); break;
       case 'unknow': { var uid = el.getAttribute('data-id'); unlearn(p, uid); S.save(); startLearn([uid]); break; }
       case 'redo-known': { var ids2 = (ui.summary && ui.summary.redoIds) || []; ids2.forEach(function (x) { unlearn(p, x); }); S.save(); ui.summary = null; startLearn(ids2); break; }
@@ -627,7 +642,8 @@
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
   }
 
-  window.addEventListener('hashchange', function () { if (parseRoute().name !== 'session' && ui.session && ui.session.kind) { /* leaving a session by navigation */ ui.session = null; } render(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ui.sheet) { ui.sheet = null; render(); } });
+  window.addEventListener('hashchange', function () { ui.sheet = null; if (parseRoute().name !== 'session' && ui.session && ui.session.kind) { /* leaving a session by navigation */ ui.session = null; } render(); });
 
   /* no pinch zoom (iOS Safari ignores the viewport setting, so its gesture events are stopped as well) */
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
