@@ -21,7 +21,7 @@
   }
   M.canon = canon;
 
-  var SETTINGS = ['name', 'mode', 'spelling', 'perDay', 'native', 'langs', 'levelsBy', 'translations', 'trLangs', 'sfx', 'choices', 'grammar'];
+  var SETTINGS = ['name', 'mode', 'spelling', 'perDay', 'native', 'langs', 'levelsBy', 'translations', 'trLangs', 'sfx', 'choices', 'bg', 'grammar'];
 
   M.settingsAt = function (p) { return p.settingsAt || p.createdAt || 0; };
 

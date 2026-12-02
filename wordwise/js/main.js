@@ -363,6 +363,21 @@
     ui.session = null; S.save(); go('#summary');
   }
 
+  /* take back a word that was marked as learned or known by mistake: it becomes a new word again */
+  function unlearn(p, id) {
+    var info = p.introduced[id]; if (!info) return;
+    delete p.introduced[id];
+    Object.keys(p.cards).forEach(function (k) { if (k.indexOf(id + '|') === 0) delete p.cards[k]; });
+    [info.date, info.date + '|' + idLang(id)].forEach(function (k) { var d = p.days[k]; if (d && d.learned > 0) d.learned--; });
+  }
+  function learnBack() {
+    var s = ui.session, p = P();
+    if (!s || s.kind !== 'learn' || s.phase !== 'cards' || s.i === 0) return;
+    s.i--;
+    var id = s.ids[s.i];
+    s.learned = s.learned.filter(function (x) { return x !== id; }); s.known = s.known.filter(function (x) { return x !== id; });
+    unlearn(p, id); S.save(); render();
+  }
   function learnAdvance(known) {
     var s = ui.session, p = P(), id = s.ids[s.i];
     introduce(p, id, known);
@@ -374,7 +389,7 @@
       runnerInit(s, s.learned.map(function (lid) { return { q: quiz.make(WW.card(lid), 'meaning', qOpts()) }; }));
       render();
     } else {
-      ui.summary = { title: 'Nice!', stars: null, text: 'You marked these words as known. They will be checked again in a couple of weeks.' };
+      ui.summary = { title: 'Nice!', stars: null, text: 'You marked these words as known. They will be checked again in a couple of weeks.', redoIds: s.known.slice() };
       ui.session = null; go('#summary');
     }
   }
@@ -458,6 +473,7 @@
       return;
     }
     WW.setSpelling(p.spelling);
+    document.documentElement.setAttribute('data-bg', p.bg || 'cream');
     var s = ui.session;
     if (r.name === 'session') {
       if (!s) { go('#home'); return; }
@@ -478,7 +494,7 @@
     } else if (r.name === 'word') {
       var c = WW.card(r.arg);
       if (!c) { go('#words'); return; }
-      html = V.wordDetail(Object.assign({ card: c, status: S.status(p, c.id), next: nextText(p, c.id) }, cardOpts())); key = 'word' + r.arg;
+      html = V.wordDetail(Object.assign({ card: c, status: S.status(p, c.id), next: nextText(p, c.id), known: !!(p.introduced[c.id] && p.introduced[c.id].known) }, cardOpts())); key = 'word' + r.arg;
     } else {
       nav = true;
       if (r.name === 'words') html = wordsHTML();
@@ -507,6 +523,9 @@
     var a = el.getAttribute('data-action'), p = P();
     switch (a) {
       case 'refresh-app': refreshApp(); break;
+      case 'back-card': learnBack(); break;
+      case 'unknow': { var uid = el.getAttribute('data-id'); unlearn(p, uid); S.save(); startLearn([uid]); break; }
+      case 'redo-known': { var ids2 = (ui.summary && ui.summary.redoIds) || []; ids2.forEach(function (x) { unlearn(p, x); }); S.save(); ui.summary = null; startLearn(ids2); break; }
       case 'start-placement': startPlacement(); break;
       case 'idk': if (ui.session && ui.session.kind === 'placement') answerPlacement(null); break;
       case 'apply-level': applyLevel(parseInt(el.getAttribute('data-wl'), 10)); break;
@@ -565,7 +584,7 @@
       p.name = (d.name || p.name).trim() || p.name; p.mode = d.mode; p.spelling = d.spelling; p.perDay = Math.max(1, Math.min(20, parseInt(d.perDay, 10) || p.perDay || 5));
       p.trLangs = [].concat(d.trLangs || []).filter(function (l) { return ['de', 'en', 'fr'].indexOf(l) >= 0; }); p.translations = p.trLangs.length > 0;
       p.choices = Math.max(3, Math.min(6, parseInt(d.choices, 10) || p.choices || 0)) || null; p.sfx = d.sfx !== 'off';
-      p.grammar = d.grammar; p.settingsAt = Date.now();
+      p.bg = d.bg || 'cream'; p.grammar = d.grammar; p.settingsAt = Date.now();
       var av2 = WW.content.available, langs2 = [].concat(d.langs || p.langs).filter(function (l) { return av2.indexOf(l) >= 0; });
       if (langs2.length) { p.langs = langs2; if (d.native) p.native = d.native; }
       var lb2 = levelsFrom(d, p.langs);
@@ -609,6 +628,10 @@
   }
 
   window.addEventListener('hashchange', function () { if (parseRoute().name !== 'session' && ui.session && ui.session.kind) { /* leaving a session by navigation */ ui.session = null; } render(); });
+
+  /* no pinch zoom (iOS Safari ignores the viewport setting, so its gesture events are stopped as well) */
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
+  document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
   /* ---------- start ---------- */
   speech.init();
