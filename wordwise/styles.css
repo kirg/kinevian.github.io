@@ -233,3 +233,10 @@ input[type="range"] { width: 100%; min-height: 36px; accent-color: var(--blue); 
 
 /* no pinch or double-tap zoom inside the app */
 html, body { touch-action: manipulation; -webkit-touch-callout: none; }
+
+/* tappable words and the meaning sheet */
+.xw { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-decoration: underline dotted var(--blue); text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.xw:hover, .xw:focus-visible { color: var(--blue-d); background: var(--blue-l); border-radius: 4px; }
+.sheet-back { position: fixed; inset: 0; background: rgba(10, 14, 24, .35); z-index: 28; }
+.sheet { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 560px; max-height: 70dvh; overflow-y: auto; z-index: 30; background: var(--card); border-radius: 22px 22px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -8px 30px rgba(0, 0, 0, .25); }
+.sheet-word { font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }

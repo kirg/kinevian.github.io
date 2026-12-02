@@ -87,7 +87,8 @@
   var ARTICLES = /^(der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|le|la|les|un|une|the|a|an)\s+/i;
   function addForms(c) {
     var map = new Map();                       // normalized form -> surface form
-    function add(x) { if (!x) return; var n = WW.norm(x); if (n && !map.has(n)) map.set(n, String(x)); }
+    var surfaces = [];                         // every written form (the search map above folds umlauts, so it can hide some)
+    function add(x) { if (!x) return; surfaces.push(String(x)); var n = WW.norm(x); if (n && !map.has(n)) map.set(n, String(x)); }
     function addTokens(x) {
       if (!x) return;
       String(x).split(/[ ,\/]+/).forEach(function (p) {
@@ -121,7 +122,7 @@
       addTokens(g.comparative); addTokens(g.superlative);
       [g.masc_sg, g.fem_sg, g.masc_pl, g.fem_pl, g.before_vowel].forEach(add);
     }
-    c._formMap = map;
+    c._formMap = map; c._surfaces = surfaces;
     c._lemmaN = WW.norm(c.lemma);
     var tr = [];                               // normalized translations in the other languages, for lookup by meaning
     (c.senses || []).forEach(function (s) {
@@ -187,6 +188,39 @@
   WW.loadContent = WW.loadManifest;            // start-up step; the cards of a language load when a profile needs them
 
   WW.card = function (id) { return WW.content.byId.get(id); };
+
+  /* words inside definitions and sentences that are themselves words in the collection: find the card for a word as written.
+     Prefers a card whose spelling matches exactly (Essen the noun, essen the verb), then the base form over an inflected one. */
+  var lookupIdx = {};
+  /* spelling must match (an umlaut or accent makes another word: oder is not öde); only capitals are ignored, and Latin ignores macrons and u/v, i/j */
+  function lookupKey(lang) { return lang === 'la' ? WW.normLatin : function (s) { return String(s == null ? '' : s).normalize('NFC').toLowerCase(); }; }
+  function buildLookup(lang) {
+    var cur = lookupIdx[lang];
+    if (cur && cur.n === WW.content.cards.length) return cur.map;
+    var nf = lookupKey(lang), map = {};
+    WW.content.cards.forEach(function (card) {
+      if (card.lang !== lang || !card._surfaces) return;
+      card._surfaces.forEach(function (surface) {
+        var k = nf(surface); if (!k) return;
+        (map[k] || (map[k] = [])).push({ c: card, s: surface, lemma: surface === card.lemma });
+      });
+    });
+    lookupIdx[lang] = { n: WW.content.cards.length, map: map };
+    return map;
+  }
+  WW.lookup = function (lang, token, self) {
+    var nf = lookupKey(lang), k = nf(token);
+    if (!k || k.length < 3) return null;
+    var arr = buildLookup(lang)[k];
+    if (!arr) return null;
+    if (self && self.lang === lang && self._surfaces && self._surfaces.some(function (surface) { return nf(surface) === k; })) return null;
+    var best = null, score = -1;
+    arr.forEach(function (e) {
+      var sc = (e.s === token ? 2 : 0) + (e.lemma ? 1 : 0);
+      if (sc > score) { score = sc; best = e.c; }
+    });
+    return best;
+  };
 
   /* word levels (wl): school grades for the learner's own language, CEFR for foreign languages */
   var GRADE = { 1: 'Grade 2', 2: 'Grade 3', 3: 'Grade 4', 4: 'Grade 5', 5: 'Grade 6', 6: 'Grade 7', 7: 'Grade 8', 8: 'Grades 9-10', 9: 'Grades 11-12', 10: 'College', 11: 'Advanced', 12: 'Expert' };
