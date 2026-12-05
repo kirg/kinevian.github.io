@@ -60,37 +60,54 @@ async function shot(page, name) { if (shots) await page.screenshot({ path: path.
   await page.click('text=Learn the first 5 digits');
   await page.waitForSelector('text=Here is how π begins');
   await shot(page, '02-look');
+  assert.strictEqual(await page.locator('.pline').count(), 1); // the first phrase: 1415, with its hint
+  assert.match(await page.textContent('.pline'), /1415/);
+  page.once('dialog', (d) => d.accept('fourteen fifteen'));
+  await page.click('[data-act="note"]');
+  await page.waitForSelector('.phints .mine:has-text("fourteen fifteen")');
   await page.click('text=I\'ve read them');
-  await typeDigits(page, '14159');
+  await typeDigits(page, '1415');
   await page.waitForSelector('text=Some are hidden now');
   await typeDigits(page, '14');
-  await page.click('.keypad [data-key="7"]'); // a slip: shown and buzzed
+  await page.click('.keypad [data-key="7"]'); // a slip: shown and buzzed, with the hint
   await page.waitForSelector('.slot.wrong');
   assert.match(await page.textContent('#msg'), /Not 7/);
+  assert.match(await page.textContent('#hint'), /1415: fourteen fifteen/);
   await shot(page, '03-fade-mistake');
-  await typeDigits(page, '159');
+  await typeDigits(page, '15');
   await page.waitForSelector('text=Now from memory');
-  await typeDigits(page, '314159');
-  await page.waitForSelector('text=Recite past #5');
+  await typeDigits(page, '31415');
+  await page.waitForSelector('text=Recite past #4');
   await shot(page, '04-learned');
   await page.click('[data-act="home"]');
   await page.waitForSelector('#pr');
   assert.strictEqual(await pr(), '0'); // taught, not yet recited: learning zone only
-  assert.strictEqual(await mark(), '#5');
+  assert.strictEqual(await mark(), '#4');
 
   // a second lesson (with the "join" step)
-  await page.click('text=Learn 5 more');
+  await page.click('text=Learn 4 more');
+  await page.waitForSelector('.pline:has-text("9265")');
+  // change the phrasing: break 9265 into 92 | 65, then join it back
+  await page.click('[data-act="edit-cuts"]');
+  await page.click('[data-act="cut"][data-p="7"]');
+  await page.click('[data-act="edit-cuts"]');
+  assert.strictEqual(await page.locator('.pline').count(), 2);
+  await shot(page, '04b-phrases');
+  await page.click('[data-act="edit-cuts"]');
+  await page.click('[data-act="cut"][data-p="7"]');
+  await page.click('[data-act="edit-cuts"]');
+  assert.strictEqual(await page.locator('.pline').count(), 1);
   await page.click('text=I\'ve read them');
-  await typeDigits(page, '26535');
+  await typeDigits(page, '9265');
   await page.waitForSelector('text=Some are hidden now');
-  await typeDigits(page, '26535');
+  await typeDigits(page, '9265');
   await page.waitForSelector('text=Now from memory');
-  await typeDigits(page, '26535');
+  await typeDigits(page, '9265');
   await page.waitForSelector('text=Join them on');
-  await typeDigits(page, '31415926535');
-  await page.waitForSelector('text=Recite past #10');
+  await typeDigits(page, '314159265');
+  await page.waitForSelector('text=Recite past #8');
   await page.click('[data-act="home"]');
-  assert.strictEqual(await mark(), '#10');
+  assert.strictEqual(await mark(), '#8');
   await shot(page, '05-today-learning');
 
   // daily recital by keypad, with a mistake, past the learning mark
@@ -100,9 +117,9 @@ async function shot(page, name) { if (shots) await page.screenshot({ path: path.
   await page.click('.keypad [data-key="0"]');
   assert.match(await page.textContent('#msg'), /digit #5 isn't 0/);
   await shot(page, '06-recital-mistake');
-  await typeDigits(page, '926535');
+  await typeDigits(page, '9265');
   assert.match(await page.textContent('#msg'), /learning mark/);
-  await typeDigits(page, '8');
+  await typeDigits(page, '358');
   await page.click('.keypad [data-act="finish"]');
   await page.waitForSelector('text=Today\'s recital is done');
   assert.match(await page.textContent('.pr-up'), /0\s*→\s*4/);

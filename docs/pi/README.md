@@ -16,6 +16,18 @@ Voice recitation is the centre of the app; the keypad is always there as a fallb
   (spot checks, weak spots, latest 30) is offered too. (2) *New digits*: the next chunk (5 a day by default),
   with a nudge to lock digits in when the learning zone grows large. (3) *Challenges*. A streak counts days with
   a recital or a lesson.
+- **Phrases, not fixed groups**: the decimals are cut into short phrases, like lines of a poem
+  (`pi/js/phrases.js`, made by `docs/pi/tools/make_phrases.js` with `PiCore.segment`). Four digits is the default
+  rhythm (about 87% of phrases); a phrase is longer or shorter only when that keeps a strong pattern whole
+  (693993, 999999) or puts a 0 at its edge (7950, 7510, 5820). Cutting between equal digits is penalised, and
+  cutting a run of three or more is ruled out in practice. Lessons take whole phrases, about `perDay` digits.
+  People can re-cut phrases themselves ("Change where the phrases break" in a lesson; stored as `st.cuts`).
+- **Memory hints** (`PiCore.describe`): repeats, mirrors, a block that comes twice, counting up/down, doubling,
+  a neat sequence shuffled ("8214: like 8421, with the 4 moved to the end"), sums and products between
+  neighbours ("5132: 5+1 = 3×2 and 5×1 = 3+2"), x then x², only a few different digits ("only 3s, 6s and 9s,
+  all multiples of 3"), years, famous numbers, powers, squares, primes, zeros at the edges. Shown with each
+  phrase in a lesson, after a mistake, and when tapping a digit in the reference. Anyone can add their own
+  hint to a phrase (`st.notes`); theirs is shown first.
 - **Lessons**: look (and listen), copy, fade (half hidden), recall, join (10 digits before plus the new
   ones). Recall and join must be done without a slip. The lesson ends with "Recite now".
 - **Challenges** (all within the learning mark): *Carry on from here* (a few digits from somewhere in the middle,
@@ -33,7 +45,8 @@ supports it). Everything else works offline after the first visit.
 ## Files
 - `pi/js/digits.js`: the digits. Generated with Machin's formula and checked against the Chudnovsky series
   (both computed with Python integers to 10,030 digits; they agree, decimals 762–767 are the Feynman point).
-- `pi/js/core.js`: pure logic (speech words to digits, recital matcher, streaks, plans, weak spots).
+- `pi/js/core.js`: pure logic (speech words to digits, recital matcher, streaks, plans, weak spots, hints, phrasing).
+- `pi/js/phrases.js`: phrase lengths; regenerate with `node docs/pi/tools/make_phrases.js` after changing the scoring.
 - `pi/js/voice.js`, `pi/js/sound.js`, `pi/js/app.js`: speech recognition, sounds, screens.
 - `pi/sw.js`: precaches every file; `docs/pi/stamp_version.py` bumps its cache name and `js/version.js`.
 

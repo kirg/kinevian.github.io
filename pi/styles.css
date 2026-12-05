@@ -196,7 +196,10 @@ input[type=number], input:not([type]), select { font: inherit; padding: 9px 10px
 .rdig .dg { cursor: pointer; border-radius: 3px; }
 .rdig .dg.kn { background: var(--kn); }
 .rdig .dg.found { background: var(--amber); color: #fff; }
-.digit-info { position: fixed; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 12px; font-weight: 600; z-index: 6; max-width: 90vw; }
+.digit-info { position: fixed; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: min(92vw, 520px); background: var(--card); color: var(--ink);
+  padding: 14px 16px; border-radius: 16px; z-index: 6; box-shadow: 0 8px 30px rgba(0,0,0,.25); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.digit-info .pdig { font-size: 24px; }
+.digit-info .x { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; font-size: 14px; box-shadow: none; background: var(--bg); }
 
 /* toast */
 .toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: .25s;
@@ -229,3 +232,19 @@ input[type=number], input:not([type]), select { font: inherit; padding: 9px 10px
 .blank.done { color: var(--green); border-color: var(--green); background: var(--green-l); }
 .blank.done.slipped { text-decoration: none; color: var(--amber); border-color: var(--amber); background: var(--amber-l); }
 .blank.cur:not(.wrong):not(.reveal) { border-color: var(--acc); background: var(--acc-l); }
+
+/* phrases and memory hints */
+.poem { gap: 4px; padding: 10px 18px; }
+.pline { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: flex-start; }
+.pline:last-child { border-bottom: 0; }
+.pdig { font-size: 30px; font-weight: 650; letter-spacing: .06em; line-height: 1.2; }
+.phints { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--muted); }
+.phints .mine { color: var(--acc-d); font-weight: 600; }
+.link.small { font-size: 13px; font-weight: 500; padding: 0; }
+.hintline { min-height: 1.2em; text-align: center; font-size: 14px; color: var(--amber); font-weight: 550; margin-top: -8px; }
+.hintline:empty { display: none; }
+.cuts { display: flex; flex-wrap: wrap; align-items: center; row-gap: 12px; padding: 6px 0; }
+.cdig { font: 650 28px var(--mono); padding: 0 1px; }
+.cut { width: 22px; height: 40px; border: 0; background: transparent; cursor: pointer; position: relative; padding: 0; touch-action: manipulation; }
+.cut::after { content: ''; position: absolute; left: 50%; top: 8px; bottom: 8px; width: 2px; transform: translateX(-50%); background: var(--line2); border-radius: 2px; opacity: .5; }
+.cut.on::after { width: 4px; background: var(--acc); opacity: 1; top: 2px; bottom: 2px; }
