@@ -4,7 +4,7 @@
   const PI = window.PI_DIGITS, C = window.PiCore, S = window.PiSound, V = window.PiVoice;
   const KEY = 'pi-by-heart-v1';
   const DEFAULTS = {
-    v: 2, learned: 0, perDay: 5, group: 0, cuts: {}, notes: {}, sound: true, tick: false, vibrate: true, colors: false,
+    v: 3, learned: 0, perDay: 5, phrasing: 'p4', break50: true, cutsBy: {}, notes: {}, sound: true, tick: false, vibrate: true, colors: false,
     reveal: 'two', input: '', voiceLang: 'en-US', voiceLocal: false, theme: '', known: 0, days: {}, weak: {}, created: 0,
   };
   const LANGS = [['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['en-IN', 'English (India)'], ['en-AU', 'English (Australia)'],
@@ -17,6 +17,11 @@
     const was = s.v || 1;
     s = Object.assign({}, DEFAULTS, s);
     if (was < 2 && s.group === 5) s.group = 0; // phrases replace fixed groups of five
+    if (was < 3) { // one setting for phrases or fixed groups; phrase edits kept per style
+      s.phrasing = s.group ? 'f' + s.group : 'p4';
+      if (s.cuts && Object.keys(s.cuts).length) s.cutsBy = { p4: s.cuts };
+      delete s.cuts; delete s.group;
+    }
     if (!s.created) s.created = Date.now();
     if (s.best != null) { s.known = Math.max(s.known || 0, s.best); delete s.best; }
     if (s.known > s.learned) s.learned = s.known;
@@ -30,9 +35,23 @@
   }
   applySettings();
   /* phrases: the decimals cut into short, memorable pieces (pi/js/phrases.js), plus the person's own cuts */
-  const DEF_PH = C.makePhrases(window.PI_PHRASES);
-  let PH = DEF_PH;
-  function rebuildPhrases() { PH = C.makePhrases(window.PI_PHRASES, st.cuts); }
+  // st.phrasing: 'p4'/'p5'/'p6' = phrases of about that many digits, 'f3'…'f6' = fixed groups.
+  // st.break50: a phrase always ends at #50, #100, #150…  st.cutsBy[style]: the person's own breaks for that style.
+  let DEF_PH = null, PH = null;
+  function baseLens() {
+    const n = +st.phrasing.slice(1);
+    if (st.phrasing[0] === 'f') return C.fixedLens(n, st.break50 ? 50 : 0, PI.length - 1);
+    return window.PI_PHRASES['p' + n + (st.break50 ? 'b' : '')];
+  }
+  const myCuts = () => st.cutsBy[st.phrasing] || (st.cutsBy[st.phrasing] = {});
+  function rebuildPhrases() { const base = baseLens(); DEF_PH = C.makePhrases(base); PH = C.makePhrases(base, st.cutsBy[st.phrasing]); }
+  /** Starts a phrase before digit i, or (if one starts there) joins it to the phrase before. Remembered for this style. */
+  function toggleCut(i) {
+    if (i <= 1 || i >= PI.length) return;
+    const cuts = myCuts(), want = !PH.isStart(i);
+    if (want === DEF_PH.isStart(i)) delete cuts[i]; else cuts[i] = want;
+    rebuildPhrases(); save();
+  }
   rebuildPhrases();
   const nextLesson = () => C.nextLesson(st.learned, st.perDay, PH, PI.length);
   function joinFrom(start) { return start <= 11 ? 0 : PH.starts[Math.max(0, PH.at(start - 1) - 1)]; }
@@ -58,8 +77,8 @@
   const plural = (n, w, ws) => n + ' ' + (n === 1 ? w : (ws || w + 's'));
   const num = (n) => n.toLocaleString('en-US');
   const $ = (id) => document.getElementById(id);
-  function gapBefore(i, a) { return i > a && i > 1 && (st.group ? (i - 1) % st.group === 0 : PH.isStart(i)); }
-  const groupStart = (i) => i > 1 && (st.group ? (i - 1) % st.group === 0 : PH.isStart(i));
+  function gapBefore(i, a) { return i > a && i > 1 && PH.isStart(i); }
+  const groupStart = (i) => i > 1 && PH.isStart(i);
   function dg(i, cls) { return `<span class="dg${st.colors ? ' c' + PI[i] : ''}${cls ? ' ' + cls : ''}">${PI[i]}</span>`; }
   /** Digits [a, b) with group gaps and the decimal point after the 3. */
   function digitsHTML(a, b, cls) {
@@ -263,7 +282,7 @@
   }
   /** Tap between two digits to break a phrase there, or tap a break to join. */
   function cutEditor(a, b) {
-    let h = '<p class="small muted">Tap between two digits to break or join phrases. Your phrasing is used everywhere in the app.</p><div class="cuts">';
+    let h = '<p class="small muted">Tap between two digits to break or join phrases. Your phrasing is remembered and used everywhere in the app.</p><div class="cuts">';
     for (let i = Math.max(1, a); i < b; i++) {
       if (i > Math.max(1, a)) h += `<button class="cut${PH.isStart(i) ? ' on' : ''}" data-act="cut" data-p="${i}" aria-label="${PH.isStart(i) ? 'Join' : 'Break'} before digit #${i}" aria-pressed="${PH.isStart(i)}"></button>`;
       h += `<span class="cdig">${PI[i]}</span>`;
@@ -579,9 +598,9 @@
     let s = a;
     while (s < PI.length && (s < target || !out.length)) {
       out.push(s);
-      if (st.group) { s = Math.min(PI.length, s + n); continue; }
+      const wall = st.break50 ? Math.floor((s - 1) / 50 + 1) * 50 + 1 : Infinity; // rows restart at #51, #101…
       let k = PH.at(s), e = PH.bounds(k)[1];
-      while (k + 1 < PH.count && PH.bounds(k + 1)[1] - s <= n) { k++; e = PH.bounds(k)[1]; }
+      while (k + 1 < PH.count && PH.bounds(k + 1)[1] - s <= n && PH.bounds(k + 1)[1] <= wall) { k++; e = PH.bounds(k)[1]; }
       s = Math.min(PI.length, e);
     }
     out.push(s);
@@ -614,12 +633,25 @@
       <section class="card"><form class="find" data-form="find" role="search"><input id="find-q" name="q" inputmode="numeric" autocomplete="off" placeholder="Find digits (e.g. your birthday) or #position" aria-label="Find digits or a position" value="${refFind ? esc(refFind.q) : ''}"><button class="btn small-btn">Find</button></form>
       <div class="find-res" id="find-res" aria-live="polite">${findText()}</div>
       <div class="chips"><button class="chip${st.colors ? ' on' : ''}" data-act="toggle-colors" aria-pressed="${st.colors}">Colour digits</button>
+      <button class="chip${refEdit ? ' on' : ''}" data-act="ref-edit" aria-pressed="${refEdit}">✂️ Edit phrasing</button>
       ${L ? `<button class="chip" data-act="jump" data-to="${L}">Your last digit (#${num(L)})</button>` : ''}<button class="chip" data-act="jump" data-to="762">Feynman point</button></div>
       ${L ? `<p class="small muted"><span class="kn-key"></span> known (your PR: ${num(st.known)}) &nbsp; <span class="kn-key l"></span> learning (to #${num(L)})</p>` : ''}</section>
-      <section class="card ref-card"><div class="ref-head">${digitsHTML(0, 1)}</div><div class="ref" id="ref"></div>
+      <section class="card ref-card"><p class="small edit-note" id="edit-note"${refEdit ? '' : ' hidden'}>✂️ Tap a digit to start a new phrase there. Tap the first digit of a phrase to join it to the one before. Your changes are remembered.</p>
+      <div class="ref-head">${digitsHTML(0, 1)}</div><div class="ref${refEdit ? ' editing' : ''}" id="ref"></div>
       <button class="btn ghost" id="ref-more" data-act="ref-more">Show more</button></section>
       <div class="digit-info" id="digit-info" aria-live="polite" hidden></div>`;
     return page('digits', h);
+  }
+  let refEdit = false;
+  /** Redraws the reference rows (after an edit) without losing the scroll position. */
+  function renderRefInPlace() {
+    const g = $('ref'); if (!g) return;
+    const y = window.scrollY, upTo = refShown;
+    g.className = 'ref' + (refEdit ? ' editing' : '');
+    const chip = app.querySelector('[data-act="ref-edit"]'); if (chip) { chip.classList.toggle('on', refEdit); chip.setAttribute('aria-pressed', refEdit); }
+    const note = $('edit-note'); if (note) note.hidden = !refEdit;
+    g.innerHTML = ''; refShown = 1; refMore(upTo);
+    window.scrollTo(0, y);
   }
   VIEWS_digits.after = function () {
     refShown = 1; refMore(refFind && refFind.at.length ? refFind.at[refFind.k] + 100 : Math.max(REF_BLOCK, st.learned + 200));
@@ -663,7 +695,7 @@
   }
 
   /* ---------- Settings ---------- */
-  let installEvt = null, offlineVoice = null;
+  let installEvt = null, offlineVoice;
   function seg(name, val, opts) {
     return `<div class="seg" role="group">${opts.map(([v, l]) => `<button class="${String(st[name]) === String(v) ? 'on' : ''}" data-set="${name}" data-val="${v}" aria-pressed="${String(st[name]) === String(v)}">${l}</button>`).join('')}</div>`;
   }
@@ -675,7 +707,15 @@
     const h = `<header class="top"><div><div class="title">Settings</div></div></header>
       <section class="card"><h2>Learning</h2>
         <div class="field"><span>New digits each day <span class="small muted">(about; lessons take whole phrases)</span></span><div class="stepper"><button data-act="per-day" data-d="-1" aria-label="Fewer">−</button><b>${st.perDay}</b><button data-act="per-day" data-d="1" aria-label="More">+</button></div></div>
-        <div class="field col"><span>Group digits in</span>${seg('group', st.group, [[0, 'Phrases'], [3, '3s'], [4, '4s'], [5, '5s']])}</div>
+        <div class="field col"><span>Split the digits into</span>
+          <div class="seg" role="group">${[['p', 'Phrases'], ['f', 'Fixed groups']].map(([m, l]) => `<button class="${st.phrasing[0] === m ? 'on' : ''}" data-act="phr-mode" data-m="${m}" aria-pressed="${st.phrasing[0] === m}">${l}</button>`).join('')}</div>
+          <div class="seg" role="group">${(st.phrasing[0] === 'p' ? [4, 5, 6] : [3, 4, 5, 6]).map((n) => `<button class="${+st.phrasing.slice(1) === n ? 'on' : ''}" data-act="phr-len" data-n="${n}" aria-pressed="${+st.phrasing.slice(1) === n}">${st.phrasing[0] === 'p' ? 'about ' : ''}${n}</button>`).join('')}</div>
+          <span class="small muted">${st.phrasing[0] === 'p' ? 'Phrases follow the patterns in the digits: a little longer or shorter to keep a pattern whole or end on a 0.' : 'Every group has the same length.'}</span>
+          <div class="preview">${digitsHTML(0, 61)}…</div></div>
+        <label class="tog"><span><b>Break at every 50th digit</b><span class="small muted">A phrase always ends at #50, #100, #150… so milestones are easy to find.</span></span><input type="checkbox" data-act="phr-50"${st.break50 ? ' checked' : ''}></label>
+        <div class="field"><span>Your own phrase breaks: <b>${Object.keys(st.cutsBy[st.phrasing] || {}).length}</b> <span class="small muted">(for this style)</span></span>
+          ${Object.keys(st.cutsBy[st.phrasing] || {}).length ? '<button class="btn small-btn ghost" data-act="phr-reset">Undo all</button>' : ''}</div>
+        <p class="small muted">Change breaks in the Digits tab (✂️ Edit phrasing) or while learning.</p>
         ${V.supported ? `<div class="field col"><span>Challenges and buttons start with</span>${seg('input', st.input, [['', '🎤 Voice'], ['keys', '⌨️ Keypad']])}</div>` : ''}
         <div class="field col"><span>After a mistake, show the right digit</span>${seg('reveal', st.reveal, [['now', 'At once'], ['two', 'After 2 tries'], ['ask', 'When I ask']])}</div>
         ${toggle('colors', 'Colour digits', 'Each digit gets its own colour. Some people remember colours well.')}</section>
@@ -697,7 +737,8 @@
         <p class="small muted">${ver}</p></section>`;
     return page('settings', h);
   }
-  VIEWS_settings.after = function () {
+  // Asking the browser about on-device recognition only when the person taps: some browsers crash the tab on it.
+  function checkOfflineVoice() {
     if (!V.supported) return;
     V.offlineStatus(st.voiceLang).then((s) => {
       offlineVoice = s;
@@ -705,11 +746,12 @@
       if (local !== st.voiceLocal) { st.voiceLocal = local; save(); }
       const el = $('offline-voice'); if (el) el.innerHTML = offlineVoiceText();
     });
-  };
+  }
   function offlineVoiceText() {
     if (offlineVoice === 'available') return '✓ Recognition for this language runs on your device, so voice works offline.';
     if (offlineVoice === 'downloadable') return 'Your browser can download offline speech recognition for this language. <button class="link" data-act="voice-dl">Download it</button>';
     if (offlineVoice === 'downloading') return 'Downloading offline speech recognition…';
+    if (offlineVoice === undefined) return 'Voice recognition is done by your browser and may need an internet connection. The keypad always works offline. <button class="link" data-act="voice-check">Check if voice can work offline here</button>';
     return 'Voice recognition is done by your browser and may need an internet connection. The keypad always works offline.';
   }
 
@@ -763,10 +805,14 @@
     learn() { startLesson(); },
     'next-step': nextStep,
     'edit-cuts'() { session.editing = !session.editing; render(); },
-    cut(b) {
-      const i = +b.dataset.p, want = !PH.isStart(i);
-      if (want === DEF_PH.isStart(i)) delete st.cuts[i]; else st.cuts[i] = want;
-      rebuildPhrases(); save(); render();
+    cut(b) { toggleCut(+b.dataset.p); render(); },
+    'ref-edit'() { refEdit = !refEdit; const info = $('digit-info'); if (info) info.hidden = true; renderRefInPlace(); },
+    'phr-mode'(b) { const n = +st.phrasing.slice(1); st.phrasing = b.dataset.m + (b.dataset.m === 'p' ? Math.max(4, n) : n); rebuildPhrases(); save(); render(); },
+    'phr-len'(b) { st.phrasing = st.phrasing[0] + b.dataset.n; rebuildPhrases(); save(); render(); },
+    'phr-50'() { st.break50 = !st.break50; rebuildPhrases(); save(); render(); },
+    'phr-reset'() {
+      if (!confirm('Forget your own phrase breaks for this style?')) return;
+      delete st.cutsBy[st.phrasing]; rebuildPhrases(); save(); render();
     },
     note(b) {
       const p = +b.dataset.p, q = +b.dataset.q;
@@ -776,6 +822,7 @@
       save();
       if (route() === 'digits') { const info = $('digit-info'); if (info) info.hidden = true; toast('Hint saved.'); } else render();
     },
+    'voice-check'(b) { b.textContent = 'Checking…'; checkOfflineVoice(); },
     'info-close'() { const info = $('digit-info'); if (info) info.hidden = true; },
     listen() { const s = session.steps[session.si]; S.say(PI.slice(s.a, s.b).replace(/^3/, '3.'), st.voiceLang); },
     check(b) { startRun(C.checkPlan(st.learned, st.weak), { purpose: 'check', input: b.dataset.input, title: 'Daily check' }); },
@@ -822,7 +869,7 @@
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     },
     async install() { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; render(); },
-    async 'voice-dl'() { offlineVoice = 'downloading'; const el = $('offline-voice'); if (el) el.innerHTML = offlineVoiceText(); await V.installOffline(st.voiceLang); VIEWS_settings.after(); },
+    async 'voice-dl'() { offlineVoice = 'downloading'; const el = $('offline-voice'); if (el) el.innerHTML = offlineVoiceText(); await V.installOffline(st.voiceLang); checkOfflineVoice(); },
     reload() { location.reload(); },
   };
 
@@ -841,6 +888,7 @@
     const sb = e.target.closest('[data-set]');
     if (sb) { const n = sb.dataset.set, v = sb.dataset.val; st[n] = typeof DEFAULTS[n] === 'number' ? +v : v; save(); applySettings(); render(); return; }
     const d = e.target.closest('[data-i]');
+    if (d && refEdit) { toggleCut(+d.dataset.i); renderRefInPlace(); return; }
     if (d) {
       const i = +d.dataset.i, info = $('digit-info');
       if (info && i >= 1) {
@@ -856,7 +904,7 @@
   app.addEventListener('change', (e) => {
     const t = e.target;
     if (t.dataset.tog) { st[t.dataset.tog] = t.checked; save(); applySettings(); if (t.dataset.tog === 'colors') render(); return; }
-    if (t.dataset.sel) { st[t.dataset.sel] = t.value; if (t.dataset.sel === 'voiceLang') st.voiceLocal = false; save(); render(); return; }
+    if (t.dataset.sel) { st[t.dataset.sel] = t.value; if (t.dataset.sel === 'voiceLang') { st.voiceLocal = false; offlineVoice = undefined; } save(); render(); return; }
     if (t.dataset.file === 'import' && t.files[0]) {
       t.files[0].text().then((txt) => {
         const o = JSON.parse(txt);
