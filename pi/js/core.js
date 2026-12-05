@@ -160,6 +160,23 @@
     }
     return segs;
   }
+  /** Fill-in-the-blanks puzzles: a stretch of up to `len` learned digits with a few of them hidden. */
+  function blankSegments(learned, n, rand, len) {
+    rand = rand || Math.random;
+    if (learned < 4) return [];
+    len = Math.min(len || 15, learned);
+    const k = Math.max(1, Math.min(5, Math.round(len / 4)));
+    const segs = [];
+    for (let j = 0; j < n; j++) {
+      const s = 1 + Math.floor(rand() * (learned - len + 1));
+      const pool = []; for (let i = s; i < s + len; i++) pool.push(i);
+      const blanks = [];
+      while (blanks.length < k) { const x = pool.splice(Math.floor(rand() * pool.length), 1)[0]; blanks.push(x); }
+      blanks.sort((x, y) => x - y);
+      segs.push({ start: s, end: s + len, blanks, label: 'Fill in the blanks' });
+    }
+    return segs;
+  }
   const FULL_CHECK_MAX = 150;
   function checkPlan(learned, weak, rand) {
     if (learned <= FULL_CHECK_MAX) return [{ start: 0, end: learned + 1, label: 'From the start' }];
@@ -192,6 +209,6 @@
   }
 
   const api = { wordsToDigits, Matcher, dayKey, addDays, streak, nextChunk, lessonSteps, weakList, weakSegments,
-    spotSegments, checkPlan, updateWeak, nextMilestone, prevMilestone, findAll, FULL_CHECK_MAX, MILESTONES };
+    spotSegments, blankSegments, checkPlan, updateWeak, nextMilestone, prevMilestone, findAll, FULL_CHECK_MAX, MILESTONES };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.PiCore = api;
 })(this);
