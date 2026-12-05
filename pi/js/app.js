@@ -4,7 +4,7 @@
   const PI = window.PI_DIGITS, C = window.PiCore, S = window.PiSound, V = window.PiVoice;
   const KEY = 'pi-by-heart-v1';
   const DEFAULTS = {
-    v: 1, learned: 0, perDay: 5, group: 5, sound: true, tick: false, vibrate: true, colors: false,
+    v: 2, learned: 0, perDay: 5, group: 0, cuts: {}, notes: {}, sound: true, tick: false, vibrate: true, colors: false,
     reveal: 'two', input: '', voiceLang: 'en-US', voiceLocal: false, theme: '', known: 0, days: {}, weak: {}, created: 0,
   };
   const LANGS = [['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['en-IN', 'English (India)'], ['en-AU', 'English (Australia)'],
@@ -14,7 +14,9 @@
   function load() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { s = {}; }
+    const was = s.v || 1;
     s = Object.assign({}, DEFAULTS, s);
+    if (was < 2 && s.group === 5) s.group = 0; // phrases replace fixed groups of five
     if (!s.created) s.created = Date.now();
     if (s.best != null) { s.known = Math.max(s.known || 0, s.best); delete s.best; }
     if (s.known > s.learned) s.learned = s.known;
@@ -27,6 +29,26 @@
     if (st.theme) document.documentElement.dataset.theme = st.theme; else delete document.documentElement.dataset.theme;
   }
   applySettings();
+  /* phrases: the decimals cut into short, memorable pieces (pi/js/phrases.js), plus the person's own cuts */
+  const DEF_PH = C.makePhrases(window.PI_PHRASES);
+  let PH = DEF_PH;
+  function rebuildPhrases() { PH = C.makePhrases(window.PI_PHRASES, st.cuts); }
+  rebuildPhrases();
+  const nextLesson = () => C.nextLesson(st.learned, st.perDay, PH, PI.length);
+  function joinFrom(start) { return start <= 11 ? 0 : PH.starts[Math.max(0, PH.at(start - 1) - 1)]; }
+  /** Memory hints for a phrase: the person's own first, then the best automatic ones. */
+  function hintTexts(p, q) {
+    const auto = C.describe(PI.slice(p, q));
+    let top = auto.filter((h) => h.score >= 1).slice(0, 2);
+    if (!top.length) top = auto.slice(0, 1);
+    return { note: st.notes[p] || '', auto: top.map((h) => h.text) };
+  }
+  /** One line of help for the phrase holding position i, shown after a mistake. */
+  function hintLine(i) {
+    if (i < 1) return '';
+    const [p, q] = PH.bounds(PH.at(i)), h = hintTexts(p, q), t = h.note || h.auto[0];
+    return t ? `💡 ${PI.slice(p, q)}: ${t}` : '';
+  }
   const todayKey = () => C.dayKey();
   function day() { const k = todayKey(); return st.days[k] || (st.days[k] = {}); }
 
@@ -36,7 +58,8 @@
   const plural = (n, w, ws) => n + ' ' + (n === 1 ? w : (ws || w + 's'));
   const num = (n) => n.toLocaleString('en-US');
   const $ = (id) => document.getElementById(id);
-  function gapBefore(i, a) { return i > a && i > 1 && (i - 1) % st.group === 0; }
+  function gapBefore(i, a) { return i > a && i > 1 && (st.group ? (i - 1) % st.group === 0 : PH.isStart(i)); }
+  const groupStart = (i) => i > 1 && (st.group ? (i - 1) % st.group === 0 : PH.isStart(i));
   function dg(i, cls) { return `<span class="dg${st.colors ? ' c' + PI[i] : ''}${cls ? ' ' + cls : ''}">${PI[i]}</span>`; }
   /** Digits [a, b) with group gaps and the decimal point after the 3. */
   function digitsHTML(a, b, cls) {
@@ -133,7 +156,7 @@
   }
   function VIEWS_today() {
     const L = st.learned, K = st.known, d = st.days[todayKey()] || {};
-    const ch = C.nextChunk(L, st.perDay, PI.length);
+    const ch = nextLesson();
     let h = `<header class="top"><div><div class="title">Pi by Heart</div><div class="lead">Say π from memory, a few more digits each day.</div></div>
       <div class="pi-badge" aria-hidden="true">π</div></header>${levelHero()}`;
     if (L === 0) {
@@ -173,16 +196,16 @@
 
   /* ---------- Lessons ---------- */
   const STEP_TEXT = {
-    look: (s) => s.a === 0 ? 'Here is how π begins. Read the digits out loud a few times.' : `New digits #${num(session.start)}–${num(s.b - 1)}. Read them out loud a few times, as a little rhythm.`,
+    look: (s) => (s.a === 0 ? 'Here is how π begins.' : `New digits #${num(session.start)}–${num(s.b - 1)}.`) + ' Say each line out loud, like a line of a poem.',
     copy: () => 'Type them while you can still see them.',
     fade: () => 'Some are hidden now. Type all of them.',
     recall: (s) => s.a === 0 ? 'Now from memory, starting with the 3.' : 'Now from memory.',
     join: (s) => s.a === 0 ? 'Join them on: type π from the beginning.' : `Join them on: type from digit #${num(s.a)} to #${num(s.b - 1)}.`,
   };
   function startLesson() {
-    const ch = C.nextChunk(st.learned, st.perDay, PI.length);
+    const ch = nextLesson();
     if (ch.start >= PI.length) return;
-    session = { type: 'learn', start: ch.start, end: ch.end, steps: C.lessonSteps(ch.start, ch.end), si: 0, locked: false, msg: '' };
+    session = { type: 'learn', start: ch.start, end: ch.end, steps: C.lessonSteps(ch.start, ch.end, joinFrom(ch.start)), si: 0, locked: false, msg: '' };
     enterStep(); go('learn');
   }
   function enterStep() { const L = session, s = L.steps[L.si]; L.pos = s.a; L.errs = 0; L.wrong = null; }
@@ -192,7 +215,7 @@
     const ctxFrom = Math.max(0, s.a - 6);
     if (s.a > 0) h += `<span class="ctx">${s.a - 6 > 0 ? '…' : ''}${digitsHTML(ctxFrom, s.a)}</span>`;
     for (let i = s.a; i < s.b; i++) {
-      if (gapBefore(i, s.a) || (i === s.a && s.a > 1 && (i - 1) % st.group === 0)) h += '<span class="gap"> </span>';
+      if (gapBefore(i, s.a) || (i === s.a && groupStart(i))) h += '<span class="gap"> </span>';
       let cls = 'slot', ch = '';
       if (s.kind === 'look') { cls += ' show'; ch = PI[i]; }
       else if (i < L.pos) { cls += ' done'; ch = PI[i]; }
@@ -213,25 +236,50 @@
     const dots = L.steps.map((x, i) => `<i class="${i < L.si ? 'done' : i === L.si ? 'on' : ''}"></i>`).join('');
     let body = `<div class="dots" aria-label="Step ${L.si + 1} of ${L.steps.length}">${dots}</div>
       <p class="instr">${STEP_TEXT[s.kind](s)}</p>
-      <div class="card slots-card"><div class="slots" id="slots">${slotsHTML()}</div></div>
-      <p class="msg" id="msg" aria-live="polite">${esc(L.msg)}</p>`;
+      ${s.kind === 'look' ? `<div class="card poem">${L.editing ? cutEditor(s.a, s.b) : phraseLines(s.a, s.b)}</div>`
+        : `<div class="card slots-card"><div class="slots" id="slots">${slotsHTML()}</div></div>`}
+      <p class="msg" id="msg" aria-live="polite">${esc(L.msg)}</p><p class="hintline" id="hint">${esc(L.hint || '')}</p>`;
     if (s.kind === 'look') {
-      body += `<div class="stack">${S.canSpeak ? '<button class="btn" data-act="listen">🔊 Listen</button>' : ''}
+      body += `<div class="stack">${s.b - Math.max(1, s.a) > 1 ? `<button class="link center" data-act="edit-cuts">${L.editing ? '✓ Done changing the phrasing' : '✂️ Change where the phrases break'}</button>` : ''}${S.canSpeak ? '<button class="btn" data-act="listen">🔊 Listen</button>' : ''}
         <button class="btn primary" data-act="next-step">I've read them →</button></div>`;
     } else body += keypad();
     return focusPage(`Learn #${num(L.start)}–${num(L.end - 1)}`, body);
   }
-  function updateLesson() { const el = $('slots'); if (el) el.innerHTML = slotsHTML(); const m = $('msg'); if (m) { m.textContent = session.msg; m.className = 'msg' + (session.msgCls ? ' ' + session.msgCls : ''); } }
+  function updateLesson() {
+    const el = $('slots'); if (el) el.innerHTML = slotsHTML();
+    const m = $('msg'); if (m) { m.textContent = session.msg; m.className = 'msg' + (session.msgCls ? ' ' + session.msgCls : ''); }
+    const h = $('hint'); if (h) h.textContent = session.hint || '';
+  }
+  /** The phrases of [a, b) as lines of a poem, each with its memory hints. */
+  function phraseLines(a, b) {
+    let h = '';
+    for (let k = PH.at(Math.max(1, a)); k < PH.count && PH.starts[k] < b; k++) {
+      const [p, q] = PH.bounds(k), from = Math.max(p, a), to = Math.min(q, b), ht = hintTexts(p, q);
+      h += `<div class="pline"><div class="pdig">${a === 0 && p === 1 ? digitsHTML(0, 1) : ''}${from > p ? `<span class="ctx">${digitsHTML(p, from)}</span>` : ''}${digitsHTML(from, to)}${to < q ? '<span class="dg muted">…</span>' : ''}</div>
+        <ul class="phints">${ht.note ? `<li class="mine">✏️ ${esc(ht.note)}</li>` : ''}${ht.auto.map((t) => `<li>💡 ${esc(t)}</li>`).join('')}</ul>
+        <button class="link small" data-act="note" data-p="${p}" data-q="${q}">${ht.note ? 'Edit your hint' : '✏️ Add your own hint'}</button></div>`;
+    }
+    return h;
+  }
+  /** Tap between two digits to break a phrase there, or tap a break to join. */
+  function cutEditor(a, b) {
+    let h = '<p class="small muted">Tap between two digits to break or join phrases. Your phrasing is used everywhere in the app.</p><div class="cuts">';
+    for (let i = Math.max(1, a); i < b; i++) {
+      if (i > Math.max(1, a)) h += `<button class="cut${PH.isStart(i) ? ' on' : ''}" data-act="cut" data-p="${i}" aria-label="${PH.isStart(i) ? 'Join' : 'Break'} before digit #${i}" aria-pressed="${PH.isStart(i)}"></button>`;
+      h += `<span class="cdig">${PI[i]}</span>`;
+    }
+    return h + '</div>';
+  }
   function lessonKey(ch) {
     const L = session, s = L.steps[L.si];
     if (s.kind === 'look' || L.locked) return;
     if (ch === PI[L.pos]) {
-      L.pos++; L.wrong = null; L.msg = ''; L.msgCls = '';
+      L.pos++; L.wrong = null; L.msg = ''; L.msgCls = ''; L.hint = '';
       if (st.tick) S.tick();
       if (L.pos >= s.b) stepDone();
     } else {
       L.errs++; L.wrong = { pos: L.pos, ch }; S.error();
-      L.msg = `Not ${ch}. It's ${PI[L.pos]}: type it to go on.`; L.msgCls = 'bad';
+      L.msg = `Not ${ch}. It's ${PI[L.pos]}: type it to go on.`; L.msgCls = 'bad'; L.hint = hintLine(L.pos);
     }
     updateLesson();
   }
@@ -313,7 +361,7 @@
     const from = Math.max(sg.start, pos - 150);
     if (from > sg.start) h += '<span class="dg muted">…</span>';
     else if (sg.start > 0) h += `<span class="ctx">${sg.start > 6 ? '…' : ''}${digitsHTML(Math.max(0, sg.start - 6), sg.start)}</span>`;
-    if (from > 1 && from < pos && (from - 1) % st.group === 0) h += '<span class="gap"> </span>';
+    if (from < pos && groupStart(from)) h += '<span class="gap"> </span>';
     h += digitsHTML(from, pos, (i) => (m.errorsAt.has(i) ? 'slipped' : '') + (R.open && sg.start === 0 && i > st.known ? ' past' : ''));
     if (pos < m.end) {
       if (gapBefore(pos, from - 1)) h += '<span class="gap"> </span>';
@@ -350,7 +398,7 @@
     let body = `<p class="instr">${runIntro(R, sg)}</p>
       <div class="runstat" id="runstat">${runStatus()}</div>
       <div class="card tape-card"><div class="tape${sg.blanks ? ' blanks' : ''}" id="tape">${tapeHTML()}</div></div>
-      <p class="msg" id="msg" aria-live="assertive">${esc(R.msg)}</p>
+      <p class="msg" id="msg" aria-live="assertive">${esc(R.msg)}</p><p class="hintline" id="hint">${esc(R.hint || '')}</p>
       ${voicePanel()}`;
     const finishBtn = R.open ? '<button class="key fn" data-act="finish">Finish</button>' : '';
     if (R.input === 'keys') body += keypad({ hint: true, right: finishBtn });
@@ -363,7 +411,9 @@
     const t = $('tape'); if (t) { t.innerHTML = tapeHTML(); t.scrollTop = t.scrollHeight; }
     const s = $('runstat'); if (s) s.innerHTML = runStatus();
     const m = $('msg'); if (m) { m.innerHTML = esc(R.msg); m.className = 'msg' + (R.msgCls ? ' ' + R.msgCls : ''); }
+    const h = $('hint'); if (h) h.textContent = R.hint || '';
   }
+  const gpos = (sg, i) => (sg.blanks ? sg.blanks[i] : i);
   function updateVoice() { const v = $('voice'); if (v && session && session.type === 'run') v.outerHTML = voicePanel(); }
   function shouldReveal(tries) { return st.reveal === 'now' || (st.reveal === 'two' && tries >= 2); }
   function say(R, msg, cls, hold) { R.msg = msg; R.msgCls = cls; R.msgAt = Date.now() + (hold || 0); }
@@ -379,12 +429,13 @@
       R.lastErrAt = Date.now(); S.error();
       R.flash = { pos: err.pos, ch: err.heard };
       R.reveal = shouldReveal(err.tries) ? err.pos : (R.reveal === err.pos ? err.pos : null);
+      R.hint = R.reveal === err.pos ? hintLine(gpos(sg, err.pos)) : '';
       say(R, `✗ ${where(sg, err.pos)} isn't ${err.heard}.` + (R.reveal === err.pos ? ` It's ${err.expected}.` : ' Try again' + (fromVoice && !sg.blanks ? ', or go back a few digits.' : '.')), 'bad');
     } else if (ok) {
       if (st.tick) S.tick();
       if (R.flash || R.reveal != null) say(R, resumed && resumed.from < resumed.pos ? '↺ Back on track.' : '✓', 'good');
       else if (!R.msgAt || Date.now() - R.msgAt > 1500) say(R, '', '');
-      R.flash = null; R.reveal = null;
+      R.flash = null; R.reveal = null; R.hint = '';
       if (R.open && sg.start === 0) {
         const reached = R.m.pos - 1;
         if (!R.prSaid && st.known > 0 && reached > st.known && R.m.mistakes.length === 0) { R.prSaid = true; S.good(); say(R, '🏆 New PR! Keep going.', 'good', 2500); }
@@ -398,7 +449,7 @@
     const R = session; if (!R || R.type !== 'run' || R.locked || R.m.done()) return;
     const sg = R.segs[R.si];
     if (!R.m.recovering) R.m.giveUp();
-    R.reveal = R.m.pos; R.flash = null;
+    R.reveal = R.m.pos; R.flash = null; R.hint = hintLine(gpos(sg, R.m.pos));
     say(R, `${where(sg, R.m.pos)} is ${R.m.d[R.m.pos]}.`, 'hint');
     updateRun();
   }
@@ -407,7 +458,7 @@
     R.covered.push(...r.covered); R.mistakes.push(...r.mistakes);
     if (R.si + 1 < R.segs.length) {
       R.locked = true; S.good(); say(R, R.m.mistakes.length ? '✓ Next one…' : '✓ Spot on. Next one…', 'good');
-      setTimeout(() => { if (session !== R) return; R.si++; R.locked = false; R.msg = ''; R.msgCls = ''; R.reveal = null; R.flash = null; newMatcher(); render(); }, 1000);
+      setTimeout(() => { if (session !== R) return; R.si++; R.locked = false; R.msg = ''; R.msgCls = ''; R.reveal = null; R.flash = null; R.hint = ''; newMatcher(); render(); }, 1000);
     } else finishRun(true);
   }
   function finishRun(complete) {
@@ -449,7 +500,7 @@
     const R = session;
     let h = '';
     if (R.kind === 'lesson') {
-      const ch = C.nextChunk(st.learned, st.perDay, PI.length);
+      const ch = nextLesson();
       const crossed = C.MILESTONES.filter((m) => m > R.before && m <= R.learned);
       h += `<section class="card hero center"><div class="emoji">🎉</div><div class="pr-label">Learning to</div><div class="big">#${num(R.learned)}</div>
         ${levelStrip(st.known, R.learned)}
@@ -522,13 +573,27 @@
   let refShown = 0, refFind = null;
   const REF_BLOCK = 500;
   function refRowLen() { const w = Math.min(window.innerWidth, 560) - 90; return w >= 470 ? 30 : w >= 300 ? 20 : 10; }
-  function refRows(a, b) {
-    const n = refRowLen(); let h = '';
-    for (let s = a; s < b; s += n) {
-      const e = Math.min(b, s + n);
+  /** Where reference rows start from `a` until `target`: every n digits, or (in phrase mode) whole phrases up to about n digits. */
+  function refRowStarts(a, target) {
+    const n = refRowLen(), out = [];
+    let s = a;
+    while (s < PI.length && (s < target || !out.length)) {
+      out.push(s);
+      if (st.group) { s = Math.min(PI.length, s + n); continue; }
+      let k = PH.at(s), e = PH.bounds(k)[1];
+      while (k + 1 < PH.count && PH.bounds(k + 1)[1] - s <= n) { k++; e = PH.bounds(k)[1]; }
+      s = Math.min(PI.length, e);
+    }
+    out.push(s);
+    return out;
+  }
+  function refRows(starts) {
+    let h = '';
+    for (let r = 0; r + 1 < starts.length; r++) {
+      const s = starts[r], e = starts[r + 1];
       h += `<div class="rrow"><span class="rlab">${num(s)}</span><span class="rdig">`;
       for (let i = s; i < e; i++) {
-        if (i > s && (i - 1) % st.group === 0) h += '<span class="gap"> </span>';
+        if (i > s && groupStart(i)) h += '<span class="gap"> </span>';
         let cls = 'dg' + (st.colors ? ' c' + PI[i] : '') + (i <= st.known ? ' kn' : i <= st.learned ? ' ln' : '');
         if (refFind && refFind.at.length && i >= refFind.at[refFind.k] && i < refFind.at[refFind.k] + refFind.len) cls += ' found';
         h += `<span class="${cls}" data-i="${i}">${PI[i]}</span>`;
@@ -539,9 +604,8 @@
   }
   function refMore(upTo) {
     const g = $('ref'); if (!g) return;
-    const target = Math.min(PI.length, Math.max(refShown + REF_BLOCK, upTo || 0));
-    const n = refRowLen(), end = Math.min(PI.length, 1 + Math.ceil((target - 1) / n) * n);
-    g.insertAdjacentHTML('beforeend', refRows(refShown, end)); refShown = end;
+    const starts = refRowStarts(refShown, Math.min(PI.length, Math.max(refShown + REF_BLOCK, upTo || 0)));
+    g.insertAdjacentHTML('beforeend', refRows(starts)); refShown = starts[starts.length - 1];
     const more = $('ref-more'); if (more) more.hidden = refShown >= PI.length;
   }
   function VIEWS_digits() {
@@ -554,7 +618,7 @@
       ${L ? `<p class="small muted"><span class="kn-key"></span> known (your PR: ${num(st.known)}) &nbsp; <span class="kn-key l"></span> learning (to #${num(L)})</p>` : ''}</section>
       <section class="card ref-card"><div class="ref-head">${digitsHTML(0, 1)}</div><div class="ref" id="ref"></div>
       <button class="btn ghost" id="ref-more" data-act="ref-more">Show more</button></section>
-      <p class="digit-info" id="digit-info" aria-live="polite" hidden></p>`;
+      <div class="digit-info" id="digit-info" aria-live="polite" hidden></div>`;
     return page('digits', h);
   }
   VIEWS_digits.after = function () {
@@ -610,8 +674,8 @@
     const ver = window.PI_VERSION ? `Build ${window.PI_VERSION.build} · ${window.PI_VERSION.builtAt.slice(0, 10)}` : '';
     const h = `<header class="top"><div><div class="title">Settings</div></div></header>
       <section class="card"><h2>Learning</h2>
-        <div class="field"><span>New digits each day</span><div class="stepper"><button data-act="per-day" data-d="-1" aria-label="Fewer">−</button><b>${st.perDay}</b><button data-act="per-day" data-d="1" aria-label="More">+</button></div></div>
-        <div class="field col"><span>Group digits in</span>${seg('group', st.group, [[3, '3s'], [4, '4s'], [5, '5s']])}</div>
+        <div class="field"><span>New digits each day <span class="small muted">(about; lessons take whole phrases)</span></span><div class="stepper"><button data-act="per-day" data-d="-1" aria-label="Fewer">−</button><b>${st.perDay}</b><button data-act="per-day" data-d="1" aria-label="More">+</button></div></div>
+        <div class="field col"><span>Group digits in</span>${seg('group', st.group, [[0, 'Phrases'], [3, '3s'], [4, '4s'], [5, '5s']])}</div>
         ${V.supported ? `<div class="field col"><span>Challenges and buttons start with</span>${seg('input', st.input, [['', '🎤 Voice'], ['keys', '⌨️ Keypad']])}</div>` : ''}
         <div class="field col"><span>After a mistake, show the right digit</span>${seg('reveal', st.reveal, [['now', 'At once'], ['two', 'After 2 tries'], ['ask', 'When I ask']])}</div>
         ${toggle('colors', 'Colour digits', 'Each digit gets its own colour. Some people remember colours well.')}</section>
@@ -698,6 +762,21 @@
     home() { session = null; go('today'); },
     learn() { startLesson(); },
     'next-step': nextStep,
+    'edit-cuts'() { session.editing = !session.editing; render(); },
+    cut(b) {
+      const i = +b.dataset.p, want = !PH.isStart(i);
+      if (want === DEF_PH.isStart(i)) delete st.cuts[i]; else st.cuts[i] = want;
+      rebuildPhrases(); save(); render();
+    },
+    note(b) {
+      const p = +b.dataset.p, q = +b.dataset.q;
+      const v = prompt(`Your own way to remember ${PI.slice(p, q)} (leave empty to remove):`, st.notes[p] || '');
+      if (v == null) return;
+      if (v.trim()) st.notes[p] = v.trim().slice(0, 200); else delete st.notes[p];
+      save();
+      if (route() === 'digits') { const info = $('digit-info'); if (info) info.hidden = true; toast('Hint saved.'); } else render();
+    },
+    'info-close'() { const info = $('digit-info'); if (info) info.hidden = true; },
     listen() { const s = session.steps[session.si]; S.say(PI.slice(s.a, s.b).replace(/^3/, '3.'), st.voiceLang); },
     check(b) { startRun(C.checkPlan(st.learned, st.weak), { purpose: 'check', input: b.dataset.input, title: 'Daily check' }); },
     'recite-start'(b) { startRun([{ start: 0, end: PI.length, label: '' }], { purpose: 'recite', input: b.dataset.input, title: 'Recite π', open: true }); },
@@ -764,7 +843,13 @@
     const d = e.target.closest('[data-i]');
     if (d) {
       const i = +d.dataset.i, info = $('digit-info');
-      if (info) { info.hidden = false; info.textContent = `${posLabel(i)} is ${PI[i]}${i <= st.learned ? ' — you know this one' : ''}.`; clearTimeout(info._t); info._t = setTimeout(() => { info.hidden = true; }, 3000); }
+      if (info && i >= 1) {
+        const [p, q] = PH.bounds(PH.at(i)), ht = hintTexts(p, q);
+        info.hidden = false;
+        info.innerHTML = `<button class="icon-btn x" data-act="info-close" aria-label="Close">✕</button><b>${posLabel(i)} is ${PI[i]}</b>${i <= st.known ? ' · known' : i <= st.learned ? ' · learning' : ''}
+          <div class="pdig">${digitsHTML(p, q)}</div><ul class="phints">${ht.note ? `<li class="mine">✏️ ${esc(ht.note)}</li>` : ''}${ht.auto.map((t) => `<li>💡 ${esc(t)}</li>`).join('')}</ul>
+          <button class="link small" data-act="note" data-p="${p}" data-q="${q}">${ht.note ? 'Edit your hint' : '✏️ Add your own hint'}</button>`;
+      }
     }
   });
   document.body.addEventListener('click', (e) => { const b = e.target.closest('#toast [data-act]'); if (b && ACTIONS[b.dataset.act]) ACTIONS[b.dataset.act](b); });
@@ -788,7 +873,7 @@
     if (f.dataset.form === 'find') doFind(f.elements.q.value);
     if (f.dataset.form === 'relearn') {
       const L = st.learned, a = Math.max(1, Math.min(L, +f.elements.a.value || 1)), b = Math.max(a, Math.min(L, +f.elements.b.value || L));
-      session = { type: 'learn', start: a, end: b + 1, steps: C.lessonSteps(a, b + 1), si: 0, locked: false, msg: '', relearn: true };
+      session = { type: 'learn', start: a, end: b + 1, steps: C.lessonSteps(a, b + 1, joinFrom(a)), si: 0, locked: false, msg: '', relearn: true };
       enterStep(); go('learn');
     }
   });

@@ -166,3 +166,44 @@ test('fill in the blanks', () => {
   m.feed(g.blanks.map((p) => PI[p]).join(''));
   assert.ok(m.done());
 });
+
+test('memory hints', () => {
+  const t = (s) => C.describe(s).map((h) => h.text);
+  assert.ok(t('8214').includes('like 8421, with the 4 moved to the end'));
+  assert.ok(t('5132').includes('5+1 = 3×2 and 5×1 = 3+2'));
+  assert.ok(t('693993').includes('only 3s, 6s and 9s, all multiples of 3'));
+  assert.ok(t('693993').includes('93 comes twice'));
+  assert.ok(t('3993').includes('3993 reads the same both ways'));
+  assert.ok(t('999999').includes('six 9s in a row'));
+  assert.ok(t('1971').includes('the year 1971'));
+  assert.ok(t('1234').some((x) => x.includes('counting up')));
+  assert.ok(t('8421').some((x) => x.includes('halving')));
+  assert.ok(t('3981').some((x) => x.includes('9 is 3 squared') || x.includes('3 squared')));
+  assert.ok(t('1024').some((x) => x.includes('2 to the 10th')));
+  assert.ok(t('7510').includes('ends with a 0'));
+  assert.ok(!t('3993').some((x) => x.includes('9+3')), 'no trivial commuted pairs');
+});
+
+test('phrases', () => {
+  const lens = require('../../../pi/js/phrases.js');
+  assert.match(lens, /^[2-7]+$/);
+  assert.strictEqual([...lens].reduce((n, c) => n + +c, 0), 10000);
+  const ph = C.makePhrases(lens);
+  const at = (p) => PI.slice(...ph.bounds(ph.at(p)));
+  assert.strictEqual(at(1), '1415');
+  assert.strictEqual(at(41), '693993');
+  assert.strictEqual(at(110), '5132');
+  assert.strictEqual(at(762), '999999'); // the Feynman point stays whole
+  const four = [...lens].filter((c) => c === '4').length;
+  assert.ok(four / lens.length > 0.75, 'mostly four-digit phrases');
+  // the person's own cuts
+  const mine = C.makePhrases(lens, { 43: true, 5: false });
+  assert.strictEqual(PI.slice(...mine.bounds(mine.at(41))), '69');
+  assert.strictEqual(PI.slice(...mine.bounds(mine.at(43))), '3993');
+  assert.strictEqual(PI.slice(...mine.bounds(mine.at(1))), '14159265');
+  // lessons take whole phrases, about perDay digits
+  assert.deepStrictEqual(C.nextLesson(0, 5, ph, PI.length), { start: 1, end: 5 });
+  assert.deepStrictEqual(C.nextLesson(40, 5, ph, PI.length), { start: 41, end: 47 });
+  assert.deepStrictEqual(C.nextLesson(40, 10, ph, PI.length), { start: 41, end: 51 });
+  assert.deepStrictEqual(C.nextLesson(42, 5, ph, PI.length), { start: 43, end: 47 }); // finishes a phrase started earlier
+});
