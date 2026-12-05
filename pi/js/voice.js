@@ -10,18 +10,26 @@
 
   function make() {
     rec = new SR();
-    rec.lang = opts.lang || 'en-US'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.lang = opts.lang || 'en-US'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5;
     if (opts.local) { try { rec.processLocally = true; } catch (e) { /* not supported */ } }
     consumed = 0;
+    if (opts.onSession) opts.onSession();
     rec.onstart = () => opts.onState && opts.onState('on');
     rec.onresult = (e) => {
       let digits = '', text = '', prev = '';
       for (let i = 0; i < e.results.length; i++) {
-        let t = e.results[i][0].transcript;
-        // Chrome on Android repeats earlier results at the start of later ones.
-        if (android && prev && t.trim().startsWith(prev.trim())) t = t.trim().slice(prev.trim().length);
-        if (e.results[i].isFinal) prev = e.results[i][0].transcript;
-        text += ' ' + t; digits += root.PiCore.wordsToDigits(t);
+        const res = e.results[i], texts = [];
+        for (let a = 0; a < res.length; a++) {
+          let t = res[a].transcript;
+          // Chrome on Android repeats earlier results at the start of later ones.
+          if (android && prev && t.trim().startsWith(prev.trim())) t = t.trim().slice(prev.trim().length);
+          texts.push(t);
+        }
+        // Several guesses: keep the one that fits what should be said here.
+        const ds = texts.map((t) => root.PiCore.wordsToDigits(t));
+        const k = ds.length > 1 && opts.pick ? opts.pick(ds, digits.length) : 0;
+        if (res.isFinal) prev = res[k].transcript;
+        text += ' ' + texts[k]; digits += ds[k];
       }
       if (opts.onText) opts.onText(lastWords(text, 8));
       if (digits.length > consumed) { const fresh = digits.slice(consumed); consumed = digits.length; opts.onDigits(fresh); }

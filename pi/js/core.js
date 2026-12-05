@@ -56,6 +56,25 @@
     return out;
   }
 
+  /**
+   * Speech recognisers return a few guesses for each phrase. Picks the guess (as digit strings) that best fits
+   * `expected` around position `near`: the longest run that matches somewhere within `spread` of it.
+   * Ties go to the earlier (more confident) guess.
+   */
+  function pickAlternative(alts, expected, near, spread) {
+    spread = spread == null ? 20 : spread;
+    let best = 0, bestScore = -1;
+    alts.forEach((digits, k) => {
+      let score = 0;
+      for (let s = Math.max(0, near - spread); s <= near + spread && s < expected.length; s++) {
+        let n = 0; while (n < digits.length && digits[n] === expected[s + n]) n++;
+        if (n > score) score = n;
+      }
+      if (score > bestScore) { best = k; bestScore = score; }
+    });
+    return best;
+  }
+
   /* ---------- checking a recital ---------- */
   /**
    * Follows someone reciting `digits` from `start` (to `end`, exclusive).
@@ -106,7 +125,13 @@
         continue;
       }
       this.buf += ch;
-      const r = this._recover();
+      let r = this._recover();
+      // What looked like going back a few digits didn't continue: forget the start of it and try what came after
+      // (a stray digit, then the right one, must not count against the right one).
+      for (let k = 1; r === 'fail' && k < this.buf.length; k++) {
+        const whole = this.buf; this.buf = whole.slice(k); r = this._recover();
+        if (r === 'fail') this.buf = whole;
+      }
       if (r === 'wait') continue;
       if (r === 'fail') { ev.push(this._err(ch)); if (this.dropAfterError) break; continue; }
       const to = Math.min(r + this.buf.length, this.end);
@@ -431,7 +456,7 @@
     return out;
   }
 
-  const api = { wordsToDigits, Matcher, dayKey, addDays, streak, nextChunk, lessonSteps, weakList, weakSegments,
+  const api = { wordsToDigits, pickAlternative, Matcher, dayKey, addDays, streak, nextChunk, lessonSteps, weakList, weakSegments,
     spotSegments, blankSegments, checkPlan, describe, phraseScore, segment, fixedLens, makePhrases, nextLesson, updateWeak, nextMilestone, prevMilestone, findAll, FULL_CHECK_MAX, MILESTONES };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.PiCore = api;
 })(this);

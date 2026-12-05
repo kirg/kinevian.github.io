@@ -221,3 +221,34 @@ test('fixed groups', () => {
   const ph = C.makePhrases(C.fixedLens(3, 50, 10000));
   assert.ok(ph.isStart(51) && ph.isStart(4) && ph.isStart(49) && !ph.isStart(50));
 });
+
+test('matcher: a stray digit after a mistake does not spoil the right one (heard "2652-585")', () => {
+  const m = new C.Matcher(PI, 0, { dropAfterError: true, lookback: 14 });
+  m.feed('3141592652'); // mistake at #9: expected 3
+  assert.strictEqual(m.pos, 9);
+  const ev = m.feed('2'); // looks like going back to #6 ("2 6 5 …"), so it waits
+  assert.ok(!ev.some((e) => e.t === 'err'));
+  const ev2 = m.feed('3'); // "2 3" is no replay, but 3 is right at #9
+  assert.ok(!ev2.some((e) => e.t === 'err'), JSON.stringify(ev2));
+  assert.strictEqual(m.pos, 10);
+  assert.strictEqual(m.mistakes.length, 1);
+  m.feed('58979');
+  assert.strictEqual(m.pos, 15);
+});
+
+test('matcher: a real second mistake after a failed replay is still caught', () => {
+  const m = new C.Matcher(PI, 0, { lookback: 14 });
+  m.feed('3141592652'); // mistake at #9
+  m.feed('2');
+  const ev = m.feed('7'); // "27": no replay, and 7 is wrong at #9
+  assert.ok(ev.some((e) => e.t === 'err' && e.heard === '7'));
+  assert.strictEqual(m.tries[9], 2);
+});
+
+test('picking the speech guess that fits pi', () => {
+  const alts = ['3141592652585', '3141592653589', '3141592652'];
+  assert.strictEqual(C.pickAlternative(alts, PI, 0), 1);
+  assert.strictEqual(C.pickAlternative(['58979', '58989'], PI, 10), 0); // near #10
+  assert.strictEqual(C.pickAlternative(['1', '1'], PI, 0), 0); // ties: the most confident
+  assert.strictEqual(C.pickAlternative(['four', ''].map(C.wordsToDigits), PI, 2), 0);
+});
