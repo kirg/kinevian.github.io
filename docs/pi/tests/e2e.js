@@ -30,7 +30,7 @@ const FAKE_SR = () => {
   window.__say = (text, final) => {
     const r = window.__sr; if (!r || r.aborted) return;
     const last = r.results[r.results.length - 1];
-    const item = Object.assign([{ transcript: text }], { isFinal: !!final });
+    const item = Object.assign([].concat(text).map((t) => ({ transcript: t })), { isFinal: !!final });
     if (last && !last.isFinal) r.results[r.results.length - 1] = item; else r.results.push(item);
     r.onresult({ results: r.results, resultIndex: r.results.length - 1 });
   };
@@ -176,8 +176,11 @@ async function shot(page, name) { if (shots) await page.screenshot({ path: path.
   const next = +(await page.textContent('.instr')).match(/next is #(\d+)/)[1];
   const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
   const spoken = await page.evaluate(([a, w]) => window.PI_DIGITS.slice(a, a + 10).split('').map((d) => w[d]).join(' '), [next, words]);
-  await page.evaluate((t) => window.__say(t, true), spoken);
+  // the recogniser's first guess is wrong in the middle; its second guess is right and should win
+  const garbled = spoken.split(' ').map((w, k) => (k === 4 ? (w === 'one' ? 'two' : 'one') : w)).join(' ');
+  await page.evaluate((alts) => window.__say(alts, true), [garbled, spoken]);
   await page.waitForSelector('.pill:has-text("2/5")');
+  assert.match(await page.textContent('#runstat'), /0 mistakes/);
   await page.click('[data-act="hint"]');
   assert.match(await page.textContent('#msg'), /is \d/);
   await shot(page, '11-carry-hint');

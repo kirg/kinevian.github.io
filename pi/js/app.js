@@ -767,6 +767,9 @@
     const ok = V.start({
       lang: st.voiceLang, local: st.voiceLocal,
       onDigits: (s) => runFeed(s, true),
+      // Each recognition session starts where the person is now; guesses are matched against what comes next.
+      onSession: () => { if (session === R) R.vStart = R.m.pos; },
+      pick: (alts, before) => (session === R ? C.pickAlternative(alts, R.m.d, (R.vStart || 0) + before) : 0),
       onText: (t) => { if (session === R) { R.heard = t; updateVoice(); } },
       onState: (s) => { if (session === R) { R.vstate = s === 'off' && R.vstate === 'paused' ? 'paused' : s; if (s === 'on') R.verr = ''; updateVoice(); } },
       onError: (e) => { if (session === R) { R.verr = VOICE_ERR[e] || 'Voice recognition stopped (' + e + ').'; R.vstate = 'off'; updateVoice(); } },
