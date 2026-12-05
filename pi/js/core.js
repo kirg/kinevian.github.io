@@ -87,57 +87,104 @@
     this.end = Math.min(opts.end == null ? digits.length : opts.end, digits.length);
     this.lookback = opts.lookback || 0;
     this.dropAfterError = !!opts.dropAfterError;
-    this.recovering = false; this.buf = '';
+    // resync (voice): after a slip, follow the person whichever way they go on: say it again, go back a few digits,
+    // or simply keep going (also covers a digit the recogniser garbled or dropped).
+    this.resync = !!opts.resync;
+    this.recovering = false; this.buf = ''; this.silent = false; this.grace = 0;
     this.errorsAt = new Set(); this.tries = {}; this.mistakes = [];
   }
+  const SKIP_NEED = [0, 3, 4, 5]; // digits that must fit to accept jumping 1, 2 or 3 places ahead
   Matcher.prototype.done = function () { return this.pos >= this.end; };
-  Matcher.prototype._err = function (ch) {
-    const p = this.pos, first = !this.errorsAt.has(p);
+  Matcher.prototype.snapshot = function () {
+    return { pos: this.pos, recovering: this.recovering, buf: this.buf, silent: this.silent, grace: this.grace,
+      errorsAt: Array.from(this.errorsAt), tries: Object.assign({}, this.tries), mistakes: this.mistakes.slice() };
+  };
+  Matcher.prototype.restore = function (s) {
+    this.pos = s.pos; this.recovering = s.recovering; this.buf = s.buf; this.silent = s.silent; this.grace = s.grace;
+    this.errorsAt = new Set(s.errorsAt); this.tries = Object.assign({}, s.tries); this.mistakes = s.mistakes.slice();
+  };
+  Matcher.prototype._miss = function (p, ch) {
+    const first = !this.errorsAt.has(p);
     this.errorsAt.add(p); this.tries[p] = (this.tries[p] || 0) + 1;
     if (first) this.mistakes.push({ pos: p, heard: ch, expected: this.d[p] });
-    this.recovering = true; this.buf = '';
+    return first;
+  };
+  Matcher.prototype._err = function (ch) {
+    const p = this.pos, first = this._miss(p, ch);
+    this.recovering = true; this.silent = false; this.buf = this.resync ? ch : '';
     return { t: 'err', pos: p, heard: ch, expected: this.d[p], first, tries: this.tries[p] };
   };
+  /** Where the buffered digits fit: {s, k} (k digits of the buffer ignored), 'wait' or 'fail'. */
   Matcher.prototype._recover = function () {
-    const B = this.buf, p = this.pos, d = this.d;
-    if (B.length === 1 && B === d[p]) return p;
-    let waiting = false;
-    const from = [];
-    for (let s = p - 1; s >= Math.max(this.start, p - this.lookback); s--) from.push(s);
-    if (this.lookback && from.indexOf(this.start) === -1 && this.start < p) from.push(this.start); // starting over
-    for (const s of from) {
-      if (d.startsWith(B, s)) { if (s + B.length > p) return s; waiting = true; }
+    const p = this.pos, d = this.d, buf = this.buf;
+    const back = [];
+    for (let s = p - 1; s >= Math.max(this.start, p - this.lookback); s--) back.push(s);
+    if (this.lookback && back.indexOf(this.start) === -1 && this.start < p) back.push(this.start); // starting over
+    for (let k = 0; k < buf.length; k++) {
+      const B = buf.slice(k);
+      let waiting = false;
+      if (d.startsWith(B, p)) return { s: p, k };
+      for (const s of back) {
+        if (d.startsWith(B, s)) { if (s + B.length > p) return { s, k }; waiting = true; }
+      }
+      if (this.resync) {
+        for (let j = 1; j < SKIP_NEED.length && p + j < this.end; j++) {
+          const s = p + j, n = Math.min(SKIP_NEED[j], this.end - s);
+          if (d.startsWith(B, s)) { if (B.length >= n) return { s, k }; waiting = true; }
+          else if (B.length < n && d.startsWith(B.slice(0, this.end - s), s)) waiting = true;
+        }
+      }
+      // Something still fits with less ignored: wait for more rather than settle for a weaker reading.
+      if (waiting) return 'wait';
+      if (!this.resync) return 'fail';
     }
-    return waiting ? 'wait' : 'fail';
+    return 'fail';
   };
   /** Marks a position as missed (a hint was asked for) without input. */
   Matcher.prototype.giveUp = function () {
     if (this.done()) return null;
-    return this._err('?');
+    const e = this._err('?'); this.buf = ''; return e;
   };
   Matcher.prototype.feed = function (str) {
     const ev = [];
     for (const ch of String(str)) {
       if (this.done()) break;
       if (!this.recovering) {
+        if (this.grace > 0) this.grace--;
         if (ch === this.d[this.pos]) { ev.push({ t: 'ok', pos: this.pos }); this.pos++; }
-        else { ev.push(this._err(ch)); if (this.dropAfterError) break; }
+        else if (this.resync && this.grace > 0) { this.recovering = true; this.silent = true; this.buf = ch; } // just after a jump: maybe going back
+        else { ev.push(this._err(ch)); if (this.dropAfterError && !this.resync) break; }
         continue;
       }
       this.buf += ch;
       let r = this._recover();
-      // What looked like going back a few digits didn't continue: forget the start of it and try what came after
-      // (a stray digit, then the right one, must not count against the right one).
-      for (let k = 1; r === 'fail' && k < this.buf.length; k++) {
-        const whole = this.buf; this.buf = whole.slice(k); r = this._recover();
-        if (r === 'fail') this.buf = whole;
+      if (!this.resync) {
+        // What looked like going back a few digits didn't continue: forget the start of it and try what came after
+        // (a stray digit, then the right one, must not count against the right one).
+        for (let k = 1; r === 'fail' && k < this.buf.length; k++) {
+          const whole = this.buf; this.buf = whole.slice(k); r = this._recover();
+          if (r === 'fail') this.buf = whole;
+        }
       }
       if (r === 'wait') continue;
-      if (r === 'fail') { ev.push(this._err(ch)); if (this.dropAfterError) break; continue; }
-      const to = Math.min(r + this.buf.length, this.end);
-      ev.push({ t: 'resume', pos: this.pos, from: r });
-      for (let q = this.pos; q < to; q++) ev.push({ t: 'ok', pos: q });
-      this.pos = to; this.recovering = false; this.buf = '';
+      if (r === 'fail') {
+        if (this.resync) {
+          const silent = this.silent, first = this.buf[0];
+          // Nothing fits: count the slip, then start looking again from the latest digit.
+          ev.push(this._err(silent ? first : ch)); this.buf = '';
+          if (silent && first !== ch) { this.buf = ch; if (this._recover() === 'fail') this.buf = ''; }
+          continue;
+        }
+        ev.push(this._err(ch)); if (this.dropAfterError) break; continue;
+      }
+      const B = this.buf.slice(r.k), from = r.s, p = this.pos, to = Math.min(from + B.length, this.end);
+      const skipped = Math.max(0, from - p);
+      if (this.silent && from >= p) this._miss(p, this.buf[0]);
+      for (let q = p + 1; q < from; q++) this._miss(q, '?');
+      ev.push({ t: 'resume', pos: p, from, skipped });
+      for (let q = Math.max(p, from); q < to; q++) if (q >= from) ev.push({ t: 'ok', pos: q });
+      this.pos = to; this.recovering = false; this.silent = false; this.buf = '';
+      if (skipped) this.grace = 8;
     }
     return ev;
   };

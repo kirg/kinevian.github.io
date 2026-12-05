@@ -37,8 +37,16 @@ Voice recitation is the centre of the app; the keypad is always there as a fallb
 - **Challenges** (all within the learning mark): *Carry on from here* (a few digits from somewhere in the middle,
   then say the next 10), *Fill in the blanks* (a stretch of 15 with ~4 hidden; say the missing digits left to
   right), from the start, latest digits, weak spots, relearn a stretch.
-- **Recite**: a wrong digit buzzes (Web Audio) and vibrates. Carry on from the digit you missed, or go back a
-  few digits (or to the start) and run up to it again; `Matcher` in `js/core.js` follows both.
+- **Recite**: a wrong digit buzzes (Web Audio) and vibrates. Say it again, go back a few digits (or to the
+  start) and run up to it, or just keep going: `Matcher` in `js/core.js` (option `resync`, used for voice) lines
+  up again with whichever you do. Keeping going past a slip needs 3 matching digits to jump 1 place (4 for 2,
+  5 for 3), which also covers a digit the recogniser garbled or dropped; the jumped digits count as mistakes.
+  Right after a jump, a mismatch is first checked as "going back a few digits" (the buzz often comes after
+  the person has already said more) before it counts.
+- **Fast speech**: `voice.js` hands over everything heard in the recognition session and how much of it is
+  settled (all but the last word of a live guess, or all of it after 380 ms without change). The app judges
+  settled digits one at a time, keeping a matcher snapshot before each; when the recogniser revises digits
+  already judged, it rewinds to the snapshot and judges the new ones. There is no pause after a buzz.
 - **Digits**: the first 10,000 decimals (known and learning digits highlighted), search for a sequence or
   `#position`, optional per-digit colours.
 

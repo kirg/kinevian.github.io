@@ -332,7 +332,7 @@
   function startRun(segs, o) {
     if (!segs.length) return;
     session = { type: 'run', segs, si: 0, purpose: o.purpose, input: o.input, title: o.title, open: !!o.open,
-      t0: Date.now(), mistakes: [], covered: [], locked: false, msg: '', msgCls: '', heard: '', vstate: 'off', verr: '', lastErrAt: 0, reveal: null, flash: null };
+      t0: Date.now(), mistakes: [], covered: [], locked: false, msg: '', msgCls: '', heard: '', vstate: 'off', verr: '', reveal: null, flash: null };
     newMatcher();
     go('run');
     if (o.input === 'voice') startVoice();
@@ -340,7 +340,8 @@
   function newMatcher() {
     const R = session, sg = R.segs[R.si], voice = R.input === 'voice';
     R.m = sg.blanks ? new C.Matcher(sg.blanks.map((p) => PI[p]).join(''), 0, { dropAfterError: voice })
-      : new C.Matcher(PI, sg.start, { end: sg.end, lookback: voice ? 14 : 0, dropAfterError: voice });
+      : new C.Matcher(PI, sg.start, { end: sg.end, lookback: voice ? 14 : 0, resync: voice });
+    R.vSnaps = []; R.vSnapBase = (R.vFed || '').length;
   }
   const segLen = (s) => (s.blanks ? s.blanks.length : s.end - s.start);
   const runTotal = () => session.segs.reduce((n, s) => n + segLen(s), 0);
@@ -439,20 +440,19 @@
   function runFeed(str, fromVoice) {
     const R = session;
     if (!R || R.type !== 'run' || R.locked) return;
-    // Digits heard right after a buzz were mostly said before it: let the person react first.
-    if (fromVoice && Date.now() - R.lastErrAt < 900) return;
+    if (!fromVoice) { R.vSnaps = []; R.vSnapBase = (R.vFed || '').length; }
     const sg = R.segs[R.si], evs = R.m.feed(str);
     let err = null, ok = false, resumed = null;
     evs.forEach((e) => { if (e.t === 'err') err = e; else if (e.t === 'ok') ok = true; else if (e.t === 'resume') resumed = e; });
     if (err) {
-      R.lastErrAt = Date.now(); S.error();
+      S.error();
       R.flash = { pos: err.pos, ch: err.heard };
       R.reveal = shouldReveal(err.tries) ? err.pos : (R.reveal === err.pos ? err.pos : null);
       R.hint = R.reveal === err.pos ? hintLine(gpos(sg, err.pos)) : '';
-      say(R, `✗ ${where(sg, err.pos)} isn't ${err.heard}.` + (R.reveal === err.pos ? ` It's ${err.expected}.` : ' Try again' + (fromVoice && !sg.blanks ? ', or go back a few digits.' : '.')), 'bad');
+      say(R, `✗ ${where(sg, err.pos)} isn't ${err.heard}.` + (R.reveal === err.pos ? ` It's ${err.expected}.` : (fromVoice && !sg.blanks ? ' Say it again, or carry on.' : ' Try again.')), 'bad');
     } else if (ok) {
       if (st.tick) S.tick();
-      if (R.flash || R.reveal != null) say(R, resumed && resumed.from < resumed.pos ? '↺ Back on track.' : '✓', 'good');
+      if (R.flash || R.reveal != null) say(R, resumed && resumed.skipped ? '↷ Carried on.' : resumed && resumed.from < resumed.pos ? '↺ Back on track.' : '✓', 'good');
       else if (!R.msgAt || Date.now() - R.msgAt > 1500) say(R, '', '');
       R.flash = null; R.reveal = null; R.hint = '';
       if (R.open && sg.start === 0) {
@@ -464,10 +464,37 @@
     if (R.m.done()) segDone();
     updateRun();
   }
+  /** Voice: everything heard in this recognition session; only the first `stable` digits are judged. If the
+      recogniser revises digits already judged, rewind the matcher to just before them and judge again. */
+  function voiceStream(D, stable) {
+    const R = session;
+    if (!R || R.type !== 'run') return;
+    const S_ = D.slice(0, stable), F = R.vFed || '';
+    let c = 0; while (c < F.length && c < S_.length && F[c] === S_[c]) c++;
+    if (c < F.length) {
+      const i = c - R.vSnapBase;
+      if (!R.locked && i >= 0 && i < R.vSnaps.length) {
+        R.m.restore(R.vSnaps[i]); R.vSnaps.length = i;
+        if (R.flash || R.reveal != null) { R.flash = null; R.reveal = null; R.hint = ''; say(R, '', ''); }
+        R.vFed = F.slice(0, c);
+        updateRun();
+      } else { R.vFed = S_.slice(0, Math.min(F.length, S_.length)); R.vSnaps = []; R.vSnapBase = R.vFed.length; }
+    }
+    for (const ch of S_.slice(R.vFed.length)) {
+      if (session !== R) return;
+      const m = R.m;
+      if (!R.locked && !m.done()) R.vSnaps.push(m.snapshot());
+      R.vFed += ch;
+      runFeed(ch, true);
+      if (R.locked || R.m !== m) { R.vSnaps = []; R.vSnapBase = R.vFed.length; }
+    }
+    if (R.vSnaps.length > 80) { R.vSnaps.splice(0, 40); R.vSnapBase += 40; }
+  }
   function hint() {
     const R = session; if (!R || R.type !== 'run' || R.locked || R.m.done()) return;
     const sg = R.segs[R.si];
     if (!R.m.recovering) R.m.giveUp();
+    R.vSnaps = []; R.vSnapBase = (R.vFed || '').length; // no rewinding past what the person did by hand
     R.reveal = R.m.pos; R.flash = null; R.hint = hintLine(gpos(sg, R.m.pos));
     say(R, `${where(sg, R.m.pos)} is ${R.m.d[R.m.pos]}.`, 'hint');
     updateRun();
@@ -766,9 +793,9 @@
     if (!navigator.onLine && !st.voiceLocal) R.verr = 'You seem to be offline; voice may not work. The keypad below always does.';
     const ok = V.start({
       lang: st.voiceLang, local: st.voiceLocal,
-      onDigits: (s) => runFeed(s, true),
+      onStream: (d, stable) => { if (session === R) voiceStream(d, stable); },
       // Each recognition session starts where the person is now; guesses are matched against what comes next.
-      onSession: () => { if (session === R) R.vStart = R.m.pos; },
+      onSession: () => { if (session === R) { R.vStart = R.m.pos; R.vFed = ''; R.vSnaps = []; R.vSnapBase = 0; } },
       pick: (alts, before) => (session === R ? C.pickAlternative(alts, R.m.d, (R.vStart || 0) + before) : 0),
       onText: (t) => { if (session === R) { R.heard = t; updateVoice(); } },
       onState: (s) => { if (session === R) { R.vstate = s === 'off' && R.vstate === 'paused' ? 'paused' : s; if (s === 'on') R.verr = ''; updateVoice(); } },

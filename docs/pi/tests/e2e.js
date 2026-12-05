@@ -133,19 +133,27 @@ async function shot(page, name) { if (shots) await page.screenshot({ path: path.
   await page.click('.tab:has-text("Recite")');
   await page.click('text=Start reciting');
   await page.waitForSelector('text=Listening');
+  // fast speech: a live guess that is wrong, then revised by the recogniser, must not leave a mistake behind
+  await page.evaluate(() => window.__say('three point one four one five nine two two five three', false));
+  await page.waitForSelector('.cursor.wrong');
   await page.evaluate(() => window.__say('three point one four one five', false));
   await page.evaluate(() => window.__say('three point one four one five nine two six five three five eight nine seven nine', true));
   await page.waitForFunction(() => document.querySelector('#runstat').textContent.includes('#15'));
-  await page.evaluate(() => window.__say('one', false)); // wrong: digit 15 is 9
+  assert.match(await page.textContent('#runstat'), /0 mistakes/);
+  await page.evaluate(() => window.__say('one', true)); // wrong: digit 15 is 3
   await page.waitForSelector('.cursor.wrong');
   assert.match(await page.textContent('#msg'), /digit #15 isn't 1/);
   await shot(page, '08-voice-mistake');
-  await page.waitForTimeout(950);
   await page.evaluate(() => window.__say('eight nine seven nine three two three', true)); // back up four digits and run past it
   await page.waitForFunction(() => document.querySelector('#runstat').textContent.includes('#18'));
   assert.match(await page.textContent('#msg'), /Back on track/);
+  // a slip at #20, and the person just keeps going
+  await page.evaluate(() => window.__say('eight four seven two six four three', true));
+  await page.waitForFunction(() => document.querySelector('#runstat').textContent.includes('#25'));
+  assert.match(await page.textContent('#msg'), /Carried on/);
+  assert.match(await page.textContent('#runstat'), /2 mistakes/);
   await page.click('.stack >> text=Finish');
-  await page.waitForSelector('text=You got to digit #17');
+  await page.waitForSelector('text=You got to digit #24');
   assert.match(await page.textContent('.pr-up'), /4\s*→\s*14/);
   await page.waitForSelector('text=learning mark moved to #14');
   await shot(page, '09-voice-pr');
