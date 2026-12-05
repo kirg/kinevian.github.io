@@ -1,22 +1,31 @@
 /* Pi by Heart: listens for spoken digits with the browser's speech recognition.
-   Hands new digits to onDigits as they are heard (interim results included, so feedback is quick). */
+   Hands everything heard in this session to onStream(digits, stable) as it comes (live guesses included, so
+   feedback is quick). Only the first `stable` digits are settled; the recogniser may still revise any of it,
+   so the listener compares with what it had before. */
 (function (root) {
   'use strict';
   const SR = root.SpeechRecognition || root.webkitSpeechRecognition;
   const android = /Android/i.test(navigator.userAgent);
-  let rec = null, opts = null, wantOn = false, consumed = 0, timer = null;
+  let rec = null, opts = null, wantOn = false, timer = null, flushT = null;
 
+  /** How many digits at the end of a live guess may still change: those of its last word (at most 3). */
+  function unsure(t, ds) {
+    t = t.trim();
+    const cut = t.lastIndexOf(' '), head = cut < 0 ? '' : root.PiCore.wordsToDigits(t.slice(0, cut));
+    let n = 0; while (n < head.length && head[n] === ds[n]) n++;
+    return Math.min(ds.length - n, 3);
+  }
   function lastWords(text, n) { const w = text.trim().split(/\s+/); return w.slice(-n).join(' '); }
 
   function make() {
     rec = new SR();
     rec.lang = opts.lang || 'en-US'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5;
     if (opts.local) { try { rec.processLocally = true; } catch (e) { /* not supported */ } }
-    consumed = 0;
+    clearTimeout(flushT);
     if (opts.onSession) opts.onSession();
     rec.onstart = () => opts.onState && opts.onState('on');
     rec.onresult = (e) => {
-      let digits = '', text = '', prev = '';
+      let digits = '', text = '', prev = '', stable = 0;
       for (let i = 0; i < e.results.length; i++) {
         const res = e.results[i], texts = [];
         for (let a = 0; a < res.length; a++) {
@@ -30,9 +39,14 @@
         const k = ds.length > 1 && opts.pick ? opts.pick(ds, digits.length) : 0;
         if (res.isFinal) prev = res[k].transcript;
         text += ' ' + texts[k]; digits += ds[k];
+        if (res.isFinal || i < e.results.length - 1) stable = digits.length;
+        else stable = digits.length - unsure(texts[k], ds[k]);
       }
       if (opts.onText) opts.onText(lastWords(text, 8));
-      if (digits.length > consumed) { const fresh = digits.slice(consumed); consumed = digits.length; opts.onDigits(fresh); }
+      clearTimeout(flushT);
+      opts.onStream(digits, stable);
+      // A live guess that stays put is as good as final: don't wait for the end of the sentence.
+      if (stable < digits.length) flushT = setTimeout(() => opts && opts.onStream && wantOn && opts.onStream(digits, digits.length), 380);
     };
     rec.onerror = (e) => {
       if (e.error === 'no-speech' || e.error === 'aborted') return;
@@ -55,7 +69,7 @@
       try { make(); rec.start(); return true; } catch (e) { wantOn = false; return false; }
     },
     stop() {
-      wantOn = false; clearTimeout(timer);
+      wantOn = false; clearTimeout(timer); clearTimeout(flushT);
       if (rec) { try { rec.onresult = null; rec.abort(); } catch (e) { /* already stopped */ } }
       rec = null;
     },
