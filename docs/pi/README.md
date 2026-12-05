@@ -4,19 +4,27 @@ An offline-first PWA for memorising the digits of π a few at a time. Plain HTML
 progress kept in `localStorage` on the device.
 
 ## How it works
-- **Today**: the daily plan. (1) *Daily check*: recite everything you know from 3.14… (up to 150 digits),
-  or above that a quick check (3 spot checks, 2 weak spots, your latest 30 digits). (2) *New digits*: the next
-  chunk (5 a day by default, 1–20 in Settings). A streak counts days with a check or a lesson.
-- **Lessons** go through steps: look (and listen), copy, fade (half hidden), recall from memory, and join
-  (the 10 digits before plus the new ones). Recall and join must be done without a slip before moving on.
-- **Practice**: from the start, spot checks, latest digits, weak spots (positions with recent mistakes;
-  a mistake adds weight, going past it correctly later removes it) and relearning any stretch.
-- **Recite**: say the digits out loud (Web Speech API) or type them. A wrong digit buzzes (Web Audio) and
-  vibrates. The person carries on from the digit they missed, or goes back a few digits (or to the start)
-  and runs up to it again; `Matcher` in `js/core.js` follows both. Digits past what has been learned are
-  checked too, and the result offers to count a clean run as learned.
-- **Digits**: the first 10,000 decimals, learned ones highlighted, search for a sequence or `#position`,
-  optional per-digit colours.
+Voice recitation is the centre of the app; the keypad is always there as a fallback.
+
+- **Two marks, shown on Today, Recite and Digits**:
+  - **PR** (`known`): the furthest decimal reached from 3.14… *without a mistake*, by voice or keypad.
+    It only ever rises, and only by reciting from the start. Reaching past the learning mark raises that too.
+  - **Learning mark** (`learned`): how far lessons have taught. Digits between the PR and this mark are the
+    *learning zone* (amber, dotted): taught but not yet proven.
+- **Today**: (1) *Daily recital*: a big "Recite π" (voice) from 3.14…, open-ended; it counts once you pass the
+  learning mark, says "New PR!" live, and tells you when you pass your learning mark. Above 150 digits a quick check
+  (spot checks, weak spots, latest 30) is offered too. (2) *New digits*: the next chunk (5 a day by default),
+  with a nudge to lock digits in when the learning zone grows large. (3) *Challenges*. A streak counts days with
+  a recital or a lesson.
+- **Lessons**: look (and listen), copy, fade (half hidden), recall, join (10 digits before plus the new
+  ones). Recall and join must be done without a slip. The lesson ends with "Recite now".
+- **Challenges** (all within the learning mark): *Carry on from here* (a few digits from somewhere in the middle,
+  then say the next 10), *Fill in the blanks* (a stretch of 15 with ~4 hidden; say the missing digits left to
+  right), from the start, latest digits, weak spots, relearn a stretch.
+- **Recite**: a wrong digit buzzes (Web Audio) and vibrates. Carry on from the digit you missed, or go back a
+  few digits (or to the start) and run up to it again; `Matcher` in `js/core.js` follows both.
+- **Digits**: the first 10,000 decimals (known and learning digits highlighted), search for a sequence or
+  `#position`, optional per-digit colours.
 
 Voice recognition belongs to the browser: Chrome, Edge and Safari support it; Chrome may need a network
 unless on-device recognition is available (Settings shows this and offers the download where the browser

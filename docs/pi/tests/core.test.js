@@ -148,3 +148,21 @@ test('find', () => {
   assert.deepStrictEqual(C.findAll(PI, '999999', 5), [762]);
   assert.strictEqual(C.findAll(PI, '14159')[0], 1);
 });
+
+test('fill in the blanks', () => {
+  let r = 0; const rand = () => (r = (r + 0.61) % 1);
+  const segs = C.blankSegments(30, 5, rand);
+  assert.strictEqual(segs.length, 5);
+  segs.forEach((g) => {
+    assert.ok(g.start >= 1 && g.end <= 31 && g.end - g.start === 15);
+    assert.strictEqual(g.blanks.length, 4);
+    assert.strictEqual(new Set(g.blanks).size, 4);
+    g.blanks.forEach((p) => assert.ok(p >= g.start && p < g.end));
+  });
+  assert.deepStrictEqual(C.blankSegments(3, 5, rand), []);
+  assert.strictEqual(C.blankSegments(6, 1, rand)[0].end, 7);
+  // the missing digits are checked as their own little sequence
+  const g = segs[0], m = new C.Matcher(g.blanks.map((p) => PI[p]).join(''), 0);
+  m.feed(g.blanks.map((p) => PI[p]).join(''));
+  assert.ok(m.done());
+});
