@@ -794,6 +794,32 @@
   function toggle(name, label, sub) {
     return `<label class="tog"><span><b>${label}</b>${sub ? `<span class="small muted">${sub}</span>` : ''}</span><input type="checkbox" data-tog="${name}"${st[name] ? ' checked' : ''}></label>`;
   }
+  /* ---------- updates: ask the server for its build, and install it if newer ---------- */
+  let updMsg = '';
+  function setUpd(m) { updMsg = m; const el = $('upd'); if (el) el.textContent = m; }
+  async function forceReload() {
+    // The hard way: forget the stored copy entirely and load everything again from the server.
+    try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map((r) => r.unregister())); } catch (e) { /* none */ }
+    try { const ks = await caches.keys(); await Promise.all(ks.filter((k) => k.startsWith('pi-')).map((k) => caches.delete(k))); } catch (e) { /* none */ }
+    location.reload();
+  }
+  async function checkUpdate() {
+    if (navigator.onLine === false) { setUpd('You seem to be offline. Try again when you are connected.'); return; }
+    setUpd('Checking…');
+    const cur = window.PI_VERSION ? window.PI_VERSION.build : 0;
+    let latest = null;
+    try {
+      const r = await fetch('js/version.js?check=' + Date.now(), { cache: 'no-store' });
+      const m = r.ok && (await r.text()).match(/build:\s*(\d+)/);
+      latest = m ? +m[1] : null;
+    } catch (e) { /* unreachable */ }
+    if (latest == null) { setUpd('Could not reach the server. Try again later.'); return; }
+    if (latest <= cur) { setUpd(`✓ You have the latest version (build ${cur}).`); return; }
+    setUpd(`Updating to build ${latest}…`);
+    // The usual way: the new service worker installs and takes over, and the page reloads (see below).
+    try { const reg = 'serviceWorker' in navigator && (await navigator.serviceWorker.getRegistration()); if (reg) await reg.update(); } catch (e) { /* fall through */ }
+    setTimeout(forceReload, 8000);
+  }
   function VIEWS_settings() {
     const ver = window.PI_VERSION ? `Build ${window.PI_VERSION.build} · ${window.PI_VERSION.builtAt.slice(0, 10)}` : '';
     const h = `<header class="top"><div><div class="title">Settings</div></div></header>
@@ -826,7 +852,8 @@
         <button class="btn danger" data-act="reset">Start over</button></section>
       <section class="card"><h2>About</h2><p class="muted">Pi by Heart keeps everything on this device and works offline${installEvt ? '' : ' (on iPhone: Share → Add to Home Screen to install it)'}.</p>
         ${installEvt ? '<button class="btn" data-act="install">Install the app</button>' : ''}
-        <p class="small muted">${ver}</p></section>`;
+        <div class="field"><span class="small muted">${ver}</span><button class="btn small-btn ghost" data-act="check-update">Check for updates</button></div>
+        <p class="small muted" id="upd" aria-live="polite">${esc(updMsg)}</p></section>`;
     return page('settings', h);
   }
   // Asking the browser about on-device recognition only when the person taps: some browsers crash the tab on it.
@@ -974,6 +1001,7 @@
     async install() { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; render(); },
     async 'voice-dl'() { offlineVoice = 'downloading'; const el = $('offline-voice'); if (el) el.innerHTML = offlineVoiceText(); await V.installOffline(st.voiceLang); checkOfflineVoice(); },
     reload() { location.reload(); },
+    'check-update'() { checkUpdate(); },
   };
 
   /* ---------- events ---------- */

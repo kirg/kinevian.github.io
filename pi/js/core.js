@@ -234,9 +234,9 @@
     if (learned < 2) return [];
     len = Math.min(len, learned);
     const span = learned - len + 1, segs = [], used = new Set();
-    for (let k = 0; k < n * 4 && segs.length < n; k++) {
+    for (let k = 0; segs.length < n; k++) {
       const s = 1 + Math.floor(rand() * span);
-      if (used.has(s) && used.size < span) continue;
+      if (used.has(s) && used.size < span && k < n * 50) continue; // repeat a place only when there are too few
       used.add(s); segs.push({ start: s, end: s + len, label: 'Spot check' });
     }
     return segs;
