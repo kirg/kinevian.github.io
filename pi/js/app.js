@@ -231,8 +231,8 @@
   function slotsHTML() {
     const L = session, s = L.steps[L.si];
     let h = '';
-    const ctxFrom = Math.max(0, s.a - 6);
-    if (s.a > 0) h += `<span class="ctx">${s.a - 6 > 0 ? '…' : ''}${digitsHTML(ctxFrom, s.a)}</span>`;
+    const ctxFrom = Math.max(0, s.a - LESSON_CTX);
+    if (s.a > 0) h += `<span class="ctx">${ctxFrom > 0 ? '…' : ''}${digitsHTML(ctxFrom, s.a)}</span>`;
     for (let i = s.a; i < s.b; i++) {
       if (gapBefore(i, s.a) || (i === s.a && groupStart(i))) h += '<span class="gap"> </span>';
       let cls = 'slot', ch = '';
@@ -254,13 +254,14 @@
     const L = session, s = L.steps[L.si];
     const dots = L.steps.map((x, i) => `<i class="${i < L.si ? 'done' : i === L.si ? 'on' : ''}"></i>`).join('');
     let body = `<div class="dots" aria-label="Step ${L.si + 1} of ${L.steps.length}">${dots}</div>
-      <p class="instr">${STEP_TEXT[s.kind](s)}</p>
-      ${s.kind === 'look' ? `<div class="card poem">${L.editing ? cutEditor(s.a, s.b) : phraseLines(s.a, s.b)}</div>`
+      <p class="instr">${L.editing && s.kind === 'look' ? 'Change the phrasing. It is remembered and used everywhere in the app.' : STEP_TEXT[s.kind](s)}</p>
+      ${s.kind === 'look' ? lessonMap(L, s)
         : `<div class="card slots-card"><div class="slots" id="slots">${slotsHTML()}</div></div>`}
       <p class="msg" id="msg" aria-live="polite">${esc(L.msg)}</p><p class="hintline" id="hint">${esc(L.hint || '')}</p>`;
     if (s.kind === 'look') {
-      body += `<div class="stack">${s.b - Math.max(1, s.a) > 1 ? `<button class="link center" data-act="edit-cuts">${L.editing ? '✓ Done changing the phrasing' : '✂️ Change where the phrases break'}</button>` : ''}${S.canSpeak ? '<button class="btn" data-act="listen">🔊 Listen</button>' : ''}
-        <button class="btn primary" data-act="next-step">I've read them →</button></div>`;
+      body += `<div class="stack">${L.editing ? '' : lessonSize(L)}<button class="btn${L.editing ? ' primary' : ''}" data-act="edit-cuts">${L.editing ? '✓ Done' : '✂️ Change the phrasing'}</button>
+        ${L.editing ? '' : `${S.canSpeak ? '<button class="btn" data-act="listen">🔊 Listen</button>' : ''}
+        <button class="btn primary" data-act="next-step">I've read them →</button>`}</div>`;
     } else body += keypad();
     return focusPage(`Learn #${num(L.start)}–${num(L.end - 1)}`, body);
   }
@@ -280,14 +281,71 @@
     }
     return h;
   }
-  /** Tap between two digits to break a phrase there, or tap a break to join. */
-  function cutEditor(a, b) {
-    let h = '<p class="small muted">Tap between two digits to break or join phrases. Your phrasing is remembered and used everywhere in the app.</p><div class="cuts">';
-    for (let i = Math.max(1, a); i < b; i++) {
-      if (i > Math.max(1, a)) h += `<button class="cut${PH.isStart(i) ? ' on' : ''}" data-act="cut" data-p="${i}" aria-label="${PH.isStart(i) ? 'Join' : 'Break'} before digit #${i}" aria-pressed="${PH.isStart(i)}"></button>`;
-      h += `<span class="cdig">${PI[i]}</span>`;
+  /** The phrases over [a, b) as boxes: tap a digit to start a new phrase there, tap × on a break to remove it.
+      With `lead`, a break right before a also gets its ×. */
+  function phraseEditor(a, b, cls, lead) {
+    let h = '<div class="ped">', open = false;
+    for (let i = a; i < b; i++) {
+      const start = i > 1 && PH.isStart(i);
+      if (i === a || start) {
+        if (open) h += '</span>';
+        if (start && (i > a || lead)) h += `<button class="brk" data-act="cut" data-p="${i}" aria-label="Remove the break before digit #${num(i)}" title="Remove this break">×</button>`;
+        h += '<span class="phr">'; open = true;
+      }
+      const c = 'pd' + (cls ? ' ' + cls(i) : '');
+      h += i <= 1 || start ? `<span class="${c}" data-i="${i}">${PI[i]}</span>` : `<button class="${c}" data-i="${i}" data-act="split" data-p="${i}" aria-label="Start a new phrase at digit #${num(i)}">${PI[i]}</button>`;
+      if (i === 0) h += '<span class="pd dot">.</span>';
+    }
+    return h + (open ? '</span>' : '') + '</div>';
+  }
+  /* What a lesson shows first: a few digits you know, the new phrases (with hints), and what comes next. */
+  const LESSON_CTX = 8, LESSON_AHEAD = 2;
+  function lessonCtxStart(L) {
+    let k = PH.at(L.start), s = PH.starts[k];
+    while (k > 0 && L.start - s < LESSON_CTX) { k--; s = PH.starts[k]; }
+    return L.start <= 1 ? L.start : Math.max(1, s);
+  }
+  function lessonAhead(L) {
+    const out = [];
+    for (let k = L.end < PI.length ? PH.at(L.end) : PH.count; k < PH.count && out.length < LESSON_AHEAD; k++) out.push(PH.bounds(k));
+    return out;
+  }
+  function lessonMap(L, s) {
+    const cs = lessonCtxStart(L), ahead = lessonAhead(L), fs = Math.min(L.start, PH.starts[PH.at(L.start)]);
+    if (L.editing) {
+      const to = ahead.length ? ahead[ahead.length - 1][1] : L.end;
+      const cls = (i) => (i < L.start ? 'e-ctx' : i < L.end ? 'e-new' : 'e-ahead');
+      return `<div class="card ped-card"><p class="small muted ped-help">Tap a digit to <b>start a new phrase</b> there. Tap <span class="brk-key">×</span> to <b>remove a break</b>.</p>
+        ${phraseEditor(cs <= 1 ? 0 : cs, to, cls, cs > 1)}
+        <p class="small muted ped-key"><span class="e-ctx">grey</span>: you know · <span class="e-new">orange</span>: new · <span class="e-ahead">faded</span>: after</p></div>`;
+    }
+    let h = '<div class="card poem">';
+    if (L.start > 1 && fs > cs) h += `<div class="lctx"><span class="llab">Before</span><div class="pdig">${cs <= 1 ? digitsHTML(0, fs) : '<span class="dg muted">…</span>' + digitsHTML(cs, fs)}</div></div>`;
+    h += `<div class="lnew">${L.start > 1 ? '<span class="llab new">New</span>' : ''}${phraseLines(s.a, s.b)}</div>`;
+    if (ahead.length) {
+      h += `<div class="lahead"><span class="llab">Coming next</span><div class="lahead-row">${ahead.map(([p, q]) =>
+        `<button class="ahead" data-act="lsize-to" data-end="${q}" aria-label="Learn up to digit #${num(q - 1)} as well"><span class="pdig">${digitsHTML(p, q)}</span><span class="plus">＋</span></button>`).join('')}</div></div>`;
     }
     return h + '</div>';
+  }
+  function lessonSize(L) {
+    const n = L.end - L.start, k1 = PH.at(L.end - 1), canLess = PH.starts[k1] > L.start, canMore = L.end < PI.length;
+    return `<div class="lsize"><button class="btn small-btn" data-act="lsize" data-d="-1"${canLess ? '' : ' disabled'} aria-label="Learn fewer digits">− Fewer</button>
+      <span><b>${plural(n, 'new digit')}</b></span><button class="btn small-btn" data-act="lsize" data-d="1"${canMore ? '' : ' disabled'} aria-label="Learn more digits">＋ More</button></div>`;
+  }
+  /** Change how much this lesson covers (whole phrases); the size is remembered for the next lessons too. */
+  function setLessonEnd(L, end) {
+    end = Math.max(L.start + 1, Math.min(PI.length, end));
+    L.end = end; L.steps = C.lessonSteps(L.start, end, joinFrom(L.start)); L.si = 0; enterStep();
+    st.perDay = Math.max(1, Math.min(60, end - L.start)); save();
+  }
+  /** After a phrasing change, a lesson still ends where a phrase ends. */
+  function refitLesson(L) {
+    if (L.end < PI.length && !PH.isStart(L.end)) setLessonEnd(L, PH.bounds(PH.at(L.end - 1))[1]);
+  }
+  function afterCut() {
+    if (route() === 'digits') renderRefInPlace();
+    else { if (session && session.type === 'learn') refitLesson(session); render(); }
   }
   function lessonKey(ch) {
     const L = session, s = L.steps[L.si];
@@ -624,7 +682,7 @@
   /* ---------- Digits (reference) ---------- */
   let refShown = 0, refFind = null;
   const REF_BLOCK = 500;
-  function refRowLen() { const w = Math.min(window.innerWidth, 560) - 90; return w >= 470 ? 30 : w >= 300 ? 20 : 10; }
+  function refRowLen() { const w = Math.min(window.innerWidth, 560) - 90; return refEdit ? (w >= 470 ? 18 : 8) : w >= 470 ? 30 : w >= 300 ? 20 : 10; }
   /** Where reference rows start from `a` until `target`: every n digits, or (in phrase mode) whole phrases up to about n digits. */
   function refRowStarts(a, target) {
     const n = refRowLen(), out = [];
@@ -643,6 +701,7 @@
     let h = '';
     for (let r = 0; r + 1 < starts.length; r++) {
       const s = starts[r], e = starts[r + 1];
+      if (refEdit) { h += `<div class="rrow"><span class="rlab">${num(s)}</span>${phraseEditor(s, e, (i) => (i > st.known && i <= st.learned ? 'ln' : ''), true)}</div>`; continue; }
       h += `<div class="rrow"><span class="rlab">${num(s)}</span><span class="rdig">`;
       for (let i = s; i < e; i++) {
         if (i > s && groupStart(i)) h += '<span class="gap"> </span>';
@@ -669,7 +728,7 @@
       <button class="chip${refEdit ? ' on' : ''}" data-act="ref-edit" aria-pressed="${refEdit}">✂️ Edit phrasing</button>
       ${L ? `<button class="chip" data-act="jump" data-to="${L}">Your last digit (#${num(L)})</button>` : ''}<button class="chip" data-act="jump" data-to="762">Feynman point</button></div>
       ${L ? `<p class="small muted"><span class="kn-key"></span> known (your PR: ${num(st.known)}) &nbsp; <span class="kn-key l"></span> learning (to #${num(L)})</p>` : ''}</section>
-      <section class="card ref-card"><p class="small edit-note" id="edit-note"${refEdit ? '' : ' hidden'}>✂️ Tap a digit to start a new phrase there. Tap the first digit of a phrase to join it to the one before. Your changes are remembered.</p>
+      <section class="card ref-card"><p class="small edit-note" id="edit-note"${refEdit ? '' : ' hidden'}>✂️ Tap a digit to <b>start a new phrase</b> there. Tap <span class="brk-key">×</span> to <b>remove a break</b>. Your changes are remembered.</p>
       <div class="ref-head">${digitsHTML(0, 1)}</div><div class="ref${refEdit ? ' editing' : ''}" id="ref"></div>
       <button class="btn ghost" id="ref-more" data-act="ref-more">Show more</button></section>
       <div class="digit-info" id="digit-info" aria-live="polite" hidden></div>`;
@@ -841,7 +900,15 @@
     learn() { startLesson(); },
     'next-step': nextStep,
     'edit-cuts'() { session.editing = !session.editing; render(); },
-    cut(b) { toggleCut(+b.dataset.p); render(); },
+    cut(b) { toggleCut(+b.dataset.p); afterCut(); },
+    split(b) { const i = +b.dataset.p; if (!PH.isStart(i)) toggleCut(i); afterCut(); },
+    lsize(b) {
+      const L = session; if (!L || L.type !== 'learn') return;
+      if (+b.dataset.d > 0) { if (L.end < PI.length) setLessonEnd(L, PH.bounds(PH.at(L.end))[1]); }
+      else { const p = PH.starts[PH.at(L.end - 1)]; if (p > L.start) setLessonEnd(L, p); }
+      render();
+    },
+    'lsize-to'(b) { const L = session; if (L && L.type === 'learn') { setLessonEnd(L, +b.dataset.end); render(); } },
     'ref-edit'() { refEdit = !refEdit; const info = $('digit-info'); if (info) info.hidden = true; renderRefInPlace(); },
     'phr-mode'(b) { const n = +st.phrasing.slice(1); st.phrasing = b.dataset.m + (b.dataset.m === 'p' ? Math.max(4, n) : n); rebuildPhrases(); save(); render(); },
     'phr-len'(b) { st.phrasing = st.phrasing[0] + b.dataset.n; rebuildPhrases(); save(); render(); },
@@ -887,7 +954,7 @@
     jump(b) { refFind = { q: '#' + b.dataset.to, at: [+b.dataset.to], k: 0, len: 1, pos: true }; render(); },
     'find-next'() { if (!refFind) return; refFind.k = (refFind.k + 1) % refFind.at.length; render(); },
     'ref-more'() { refMore(); },
-    'per-day'(b) { st.perDay = Math.max(1, Math.min(20, st.perDay + +b.dataset.d)); save(); render(); },
+    'per-day'(b) { st.perDay = Math.max(1, Math.min(60, st.perDay + +b.dataset.d)); save(); render(); },
     'set-learned'() {
       const v = prompt('Learning mark: how many digits after the point have you been taught? (Your PR only changes by reciting.)', st.learned);
       if (v == null) return;
@@ -924,7 +991,7 @@
     const sb = e.target.closest('[data-set]');
     if (sb) { const n = sb.dataset.set, v = sb.dataset.val; st[n] = typeof DEFAULTS[n] === 'number' ? +v : v; save(); applySettings(); render(); return; }
     const d = e.target.closest('[data-i]');
-    if (d && refEdit) { toggleCut(+d.dataset.i); renderRefInPlace(); return; }
+    if (d && refEdit) return;
     if (d) {
       const i = +d.dataset.i, info = $('digit-info');
       if (info && i >= 1) {

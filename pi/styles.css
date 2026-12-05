@@ -246,14 +246,46 @@ input[type=number], input:not([type]), select { font: inherit; padding: 9px 10px
 .link.small { font-size: 13px; font-weight: 500; padding: 0; }
 .hintline { min-height: 1.2em; text-align: center; font-size: 14px; color: var(--amber); font-weight: 550; margin-top: -8px; }
 .hintline:empty { display: none; }
-.cuts { display: flex; flex-wrap: wrap; align-items: center; row-gap: 12px; padding: 6px 0; }
-.cdig { font: 650 28px var(--mono); padding: 0 1px; }
-.cut { width: 22px; height: 40px; border: 0; background: transparent; cursor: pointer; position: relative; padding: 0; touch-action: manipulation; }
-.cut::after { content: ''; position: absolute; left: 50%; top: 8px; bottom: 8px; width: 2px; transform: translateX(-50%); background: var(--line2); border-radius: 2px; opacity: .5; }
-.cut.on::after { width: 4px; background: var(--acc); opacity: 1; top: 2px; bottom: 2px; }
 .preview { font-size: 16px; line-height: 1.5; background: var(--bg); border-radius: 10px; padding: 8px 10px; }
 .edit-note { background: var(--acc-l); color: var(--acc-d); border-radius: 10px; padding: 8px 10px; }
-.ref.editing .rdig .dg { padding: 2px 0; }
-.ref.editing .rdig .dg:hover { background: var(--acc-l); }
-.ref.editing .gap { display: inline-block; width: 3px; height: 1em; margin: 0 4px; vertical-align: -2px; background: var(--acc); border-radius: 2px; font-size: inherit; }
 .digit-info[hidden] { display: none; }
+
+/* lesson: what you know, the new phrases, what comes next */
+.llab { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+.llab.new { color: var(--acc); }
+.lctx { padding: 6px 0 10px; border-bottom: 1px dashed var(--line2); }
+.lctx .pdig { font-size: 22px; color: var(--muted); }
+.lctx .pdig .dg { color: inherit; }
+.lnew .pdig { color: var(--acc-d); }
+.lahead { padding: 8px 0 4px; border-top: 1px dashed var(--line2); }
+.lahead-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.ahead { display: inline-flex; align-items: center; gap: 8px; border: 1.5px dashed var(--line2); background: transparent; border-radius: 12px; padding: 6px 10px; cursor: pointer; color: var(--muted); font: inherit; }
+.ahead .pdig { font-size: 22px; opacity: .6; }
+.ahead .pdig .dg { color: inherit; }
+.ahead .plus { font-weight: 800; color: var(--acc); font-size: 18px; }
+.ahead:hover, .ahead:focus-visible { border-color: var(--acc); background: var(--acc-l); }
+.lsize { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lsize .btn[disabled] { opacity: .4; cursor: default; }
+
+/* phrasing editor: phrases as boxes; tap a digit to split, × to remove a break */
+.ped-card { padding: 14px 12px; }
+.ped-help { margin: 0 0 10px; }
+.ped-key { margin: 12px 0 0; }
+.ped { display: flex; flex-wrap: wrap; align-items: center; row-gap: 10px; }
+.phr { display: inline-flex; align-items: center; border: 2px solid var(--line2); border-radius: 12px; padding: 2px 4px; background: var(--card); }
+.pd { font: 650 32px/1.25 var(--mono); color: var(--ink); background: none; border: 0; padding: 2px 2px; margin: 0; border-radius: 7px; min-width: 1.05em; text-align: center; }
+button.pd { cursor: pointer; touch-action: manipulation; }
+button.pd:hover, button.pd:focus-visible { background: var(--acc-l); box-shadow: inset 3px 0 0 var(--acc); outline: none; }
+.pd.dot { min-width: 0; padding: 0; }
+.brk, .brk-key { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 0; margin: 0 4px; background: var(--acc); color: var(--on-acc); font: 800 17px/1 system-ui, sans-serif; cursor: pointer; touch-action: manipulation; flex: none; }
+.brk-key { width: 20px; height: 20px; font-size: 13px; margin: 0 2px; vertical-align: -4px; cursor: default; }
+.brk:hover, .brk:focus-visible { background: var(--acc-d); }
+.e-ctx, .pd.e-ctx { color: var(--muted); }
+.e-new, .pd.e-new { color: var(--acc-d); }
+.e-ahead, .pd.e-ahead { color: var(--muted); opacity: .55; }
+.ref .ped { flex: 1; min-width: 0; }
+.ref .ped .pd { font-size: 24px; padding: 1px 2px; min-width: 0; }
+.ref .ped .pd.ln { color: var(--learn); }
+.ref .ped .brk { width: 24px; height: 24px; font-size: 15px; margin: 0 3px; }
+.ref.editing .rrow { align-items: center; padding: 5px 0; gap: 6px; }
+.ref.editing .rlab { width: 40px; }

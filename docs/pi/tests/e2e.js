@@ -87,14 +87,29 @@ async function shot(page, name) { if (shots) await page.screenshot({ path: path.
   // a second lesson (with the "join" step)
   await page.click('text=Learn 4 more');
   await page.waitForSelector('.pline:has-text("9265")');
-  // change the phrasing: break 9265 into 92 | 65, then join it back
+  // context before, and what comes next
+  assert.match(await page.textContent('.lctx'), /3\.1415/);
+  assert.match(await page.textContent('.lahead'), /3589/);
+  await shot(page, '04a-lesson-context');
+  // learn more, then fewer again
+  await page.click('[data-act="lsize"][data-d="1"]');
+  await page.waitForSelector('.pline:has-text("3589")');
+  assert.match(await page.textContent('.lsize'), /8 new digits/);
+  await page.click('[data-act="lsize"][data-d="-1"]');
+  assert.match(await page.textContent('.lsize'), /4 new digits/);
+  await page.click('.ahead >> nth=0'); // tapping a phrase that comes next adds it
+  assert.match(await page.textContent('.lsize'), /8 new digits/);
+  await page.click('[data-act="lsize"][data-d="-1"]');
+  // change the phrasing: break 9265 into 92 | 65, then remove that break again
   await page.click('[data-act="edit-cuts"]');
-  await page.click('[data-act="cut"][data-p="7"]');
+  await page.click('[data-act="split"][data-p="7"]');
+  await page.waitForSelector('.brk[data-p="7"]');
+  await shot(page, '04b-phrase-editor');
   await page.click('[data-act="edit-cuts"]');
   assert.strictEqual(await page.locator('.pline').count(), 2);
   await shot(page, '04b-phrases');
   await page.click('[data-act="edit-cuts"]');
-  await page.click('[data-act="cut"][data-p="7"]');
+  await page.click('.brk[data-p="7"]');
   await page.click('[data-act="edit-cuts"]');
   assert.strictEqual(await page.locator('.pline').count(), 1);
   await page.click('text=I\'ve read them');
@@ -212,7 +227,7 @@ async function shot(page, name) { if (shots) await page.screenshot({ path: path.
   await page.click('.tab:has-text("Settings")');
   await page.waitForSelector('text=New digits each day');
   await page.click('[data-act="per-day"][data-d="1"]');
-  assert.strictEqual((await page.textContent('.stepper b')).trim(), '6');
+  assert.strictEqual((await page.textContent('.stepper b')).trim(), '5'); // 4 (the size picked in the lesson) + 1
   await shot(page, '12-settings');
 
   // phrasing: fixed groups of 5, then phrases of about 5, then back to about 4
@@ -231,8 +246,10 @@ async function shot(page, name) { if (shots) await page.screenshot({ path: path.
   // edit phrasing in the Digits tab: split 693993 into 69 | 3993; it is remembered after a reload
   await page.click('.tab:has-text("Digits")');
   await page.click('[data-act="ref-edit"]');
-  await page.click('#ref [data-i="43"]');
+  await page.click('#ref [data-act="split"][data-p="43"]');
   const phraseOf = (i) => page.evaluate((n) => {
+    const box = document.querySelector(`#ref [data-i="${n}"]`).closest('.phr');
+    if (box) return box.textContent;
     let a = n, b = n + 1;
     const gapBefore = (k) => { const el = document.querySelector(`#ref [data-i="${k}"]`); const prev = el && el.previousElementSibling; return !prev || prev.classList.contains('gap'); };
     while (!gapBefore(a)) a--;
@@ -245,9 +262,10 @@ async function shot(page, name) { if (shots) await page.screenshot({ path: path.
   assert.strictEqual(await phraseOf(41), '69');
   assert.strictEqual(await phraseOf(44), '3993');
   await page.click('[data-act="ref-edit"]');
-  await page.click('#ref [data-i="43"]'); // join again
+  await shot(page, '12b-digits-editor');
+  await page.click('#ref .brk[data-p="43"]'); // remove the break again
   assert.strictEqual(await phraseOf(41), '693993');
-  await page.click('#ref [data-i="47"]'); // join 7510 onto it: your own break
+  await page.click('#ref .brk[data-p="47"]'); // join 7510 onto it: your own break
   assert.strictEqual(await phraseOf(41), '6939937510');
   await page.click('.tab:has-text("Settings")');
   await page.waitForSelector('text=Your own phrase breaks: 1');

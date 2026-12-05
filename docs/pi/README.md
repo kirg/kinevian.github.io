@@ -23,8 +23,9 @@ Voice recitation is the centre of the app; the keypad is always there as a fallb
   (693993, 999999) or puts a 0 at its edge (7950, 7510, 5820). Cutting between equal digits is penalised.
   With "Break at every 50th digit" (on by default; the `b` variants) no phrase crosses #50, #100, #150…, and
   reference rows restart there. Lessons take whole phrases, about `perDay` digits.
-- **Your own phrasing**: tap between digits in a lesson, or tap digits in the Digits tab's "✂️ Edit phrasing"
-  mode, to break or join phrases. Edits are remembered per style in `st.cutsBy[style]` (a position mapped to
+- **Your own phrasing**: one editor (`phraseEditor` in app.js) in a lesson ("✂️ Change the phrasing") and in
+  the Digits tab ("✂️ Edit phrasing"): phrases are boxes of large digits; tap a digit to start a new phrase
+  there, tap the × on a break to remove it. Edits are remembered per style in `st.cutsBy[style]` (a position mapped to
   true starts a phrase there, false joins it to the one before) and used everywhere; Settings can undo them.
 - **Memory hints** (`PiCore.describe`): repeats, mirrors, a block that comes twice, counting up/down, doubling,
   a neat sequence shuffled ("8214: like 8421, with the 4 moved to the end"), sums and products between
@@ -33,7 +34,9 @@ Voice recitation is the centre of the app; the keypad is always there as a fallb
   phrase in a lesson, after a mistake, and when tapping a digit in the reference. Anyone can add their own
   hint to a phrase (`st.notes`); theirs is shown first.
 - **Lessons**: look (and listen), copy, fade (half hidden), recall, join (10 digits before plus the new
-  ones). Recall and join must be done without a slip. The lesson ends with "Recite now".
+  ones). The look step shows the last 8 or more known digits ("Before", whole phrases), the new phrases with
+  their hints, and the next two phrases ("Coming next", tap one to add it). "− Fewer / ＋ More" change the
+  lesson by whole phrases; the size picked becomes `perDay`, so the next lessons start at that size. Recall and join must be done without a slip. The lesson ends with "Recite now".
 - **Challenges** (all within the learning mark): *Carry on from here* (a few digits from somewhere in the middle,
   then say the next 10), *Fill in the blanks* (a stretch of 15 with ~4 hidden; say the missing digits left to
   right), from the start, latest digits, weak spots, relearn a stretch.
