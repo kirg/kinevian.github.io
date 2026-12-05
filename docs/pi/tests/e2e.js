@@ -9,8 +9,10 @@ const assert = require('assert');
 const root = path.resolve(__dirname, '../../..');
 const shots = process.argv[2];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+let serverBuild = null; // set to pretend the server has a newer build (for "Check for updates")
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]);
+  if (serverBuild && p.endsWith('/pi/js/version.js')) { res.writeHead(200, { 'Content-Type': 'text/javascript' }); res.end(`window.PI_VERSION = { build: ${serverBuild}, builtAt: "2099-01-01T00:00:00Z" };`); return; }
   if (p.endsWith('/')) p += 'index.html';
   const f = path.join(root, p);
   if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
@@ -284,6 +286,19 @@ async function shot(page, name) { if (shots) await page.screenshot({ path: path.
   await page.click('.tab:has-text("Digits")');
   await page.waitForSelector('#ref .rrow');
   await ctx.setOffline(false);
+
+  // Settings: check for updates (served by the app's own service worker until the server says otherwise)
+  await page.click('.tab:has-text("Settings")');
+  await page.click('[data-act="check-update"]');
+  await page.waitForSelector('#upd:has-text("You have the latest version")');
+  // a newer build on the server: the app updates itself and reloads
+  const build = await page.evaluate(() => window.PI_VERSION.build);
+  serverBuild = build + 1;
+  await page.click('[data-act="check-update"]');
+  await page.waitForSelector(`#upd:has-text("Updating to build ${build + 1}")`);
+  // sw.js itself is unchanged here, so the app falls back to forgetting its stored copy and reloading
+  await page.waitForFunction((b) => window.PI_VERSION && window.PI_VERSION.build === b, build + 1, { timeout: 20000 });
+  await page.waitForSelector(`text=Build ${build + 1}`); // back on Settings, now on the new build
 
   assert.deepStrictEqual(errors, []);
   console.log('e2e: all good');

@@ -66,6 +66,10 @@ supports it). Everything else works offline after the first visit.
 - `pi/js/phrases.js`: phrase lengths; regenerate with `node docs/pi/tools/make_phrases.js` after changing the scoring.
 - `pi/js/voice.js`, `pi/js/sound.js`, `pi/js/app.js`: speech recognition, sounds, screens.
 - `pi/sw.js`: precaches every file; `docs/pi/stamp_version.py` bumps its cache name and `js/version.js`.
+  Settings → "Check for updates" fetches `js/version.js` past the cache (`cache: 'no-store'`, which the service
+  worker lets through) and compares builds. If the server's is newer, it asks the service worker to update
+  (the page reloads when the new one takes over). If that hasn't happened after 8 s, it unregisters the
+  worker, deletes the `pi-` caches and reloads.
 
 ## Tests
     node --test docs/pi/tests/core.test.js

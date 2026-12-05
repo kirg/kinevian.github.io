@@ -375,3 +375,12 @@ test('matcher: snapshot and restore', () => {
   m.feed('65358');
   assert.strictEqual(m.pos, 12);
 });
+
+test('spot checks: always as many rounds as asked, even with few digits learned', () => {
+  for (let t = 0; t < 300; t++) {
+    const segs = C.spotSegments(14, 5, 10);
+    assert.strictEqual(segs.length, 5);
+    assert.strictEqual(new Set(segs.map((g) => g.start)).size, 5); // 5 places to start from: all different
+  }
+  assert.strictEqual(C.spotSegments(10, 5, 10).length, 5); // only one place: it repeats
+});
