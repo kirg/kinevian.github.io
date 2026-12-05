@@ -37,9 +37,11 @@ Voice recitation is the centre of the app; the keypad is always there as a fallb
 - **Challenges** (all within the learning mark): *Carry on from here* (a few digits from somewhere in the middle,
   then say the next 10), *Fill in the blanks* (a stretch of 15 with ~4 hidden; say the missing digits left to
   right), from the start, latest digits, weak spots, relearn a stretch.
-- **Recite**: a wrong digit buzzes (Web Audio) and vibrates. Say it again, go back a few digits (or to the
-  start) and run up to it, or just keep going: `Matcher` in `js/core.js` (option `resync`, used for voice) lines
-  up again with whichever you do. Keeping going past a slip needs 3 matching digits to jump 1 place (4 for 2,
+- **Recite**: by keypad, a wrong digit buzzes (Web Audio) and vibrates. By voice, a digit that doesn't fit
+  first waits (shown faintly after the cursor): if what follows lines up again, the odd digits are only marked
+  as *slips* (amber; they still count against a PR) and the recital goes on; if nothing fits after three
+  digits, it buzzes. Say it again, go back a few digits (or to the start) and run up to it, or just keep going:
+  `Matcher` in `js/core.js` (option `resync`, used for voice) lines up again with whichever you do. Keeping going past a slip needs 3 matching digits to jump 1 place (4 for 2,
   5 for 3), which also covers a digit the recogniser garbled or dropped; the jumped digits count as mistakes.
   Right after a jump, a mismatch is first checked as "going back a few digits" (the buzz often comes after
   the person has already said more) before it counts.

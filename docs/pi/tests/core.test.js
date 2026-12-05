@@ -257,22 +257,50 @@ test('picking the speech guess that fits pi', () => {
 const V = (start, o) => new C.Matcher(PI, start || 0, Object.assign({ lookback: 14, resync: true }, o));
 const errs = (ev) => ev.filter((e) => e.t === 'err');
 
-test('resync: keeps going past a wrong digit (or one the recogniser garbled)', () => {
+test('resync: keeps going past a wrong digit (or one the recogniser garbled): a slip, no buzz', () => {
   const m = V();
   m.feed('3141592');
-  assert.strictEqual(errs(m.feed('7')).length, 1); // #7 is 6
+  assert.strictEqual(errs(m.feed('7')).length, 0); // #7 is 6: wait and see
   const ev = m.feed('5358979');
   assert.strictEqual(errs(ev).length, 0, JSON.stringify(ev));
-  assert.ok(ev.some((e) => e.t === 'resume' && e.from === 8 && e.skipped === 1));
+  assert.ok(ev.some((e) => e.t === 'resume' && e.from === 8 && e.skipped === 1 && e.silent && e.slips[0] === 7));
   assert.strictEqual(m.pos, 15);
-  assert.deepStrictEqual(m.mistakes.map((x) => x.pos), [7]);
+  assert.deepStrictEqual(m.mistakes, [{ pos: 7, heard: '7', expected: '6', slip: true }]);
+  assert.ok(m.slipsAt.has(7) && !m.errorsAt.has(7));
+});
+
+test('resync: two wrong digits in a row, then carrying on', () => {
+  const m = V();
+  m.feed('3141592' + '00' + '358979');
+  assert.strictEqual(m.pos, 15);
+  assert.deepStrictEqual(m.mistakes.map((x) => [x.pos, x.heard, !!x.slip]), [[7, '0', true], [8, '0', true]]);
+});
+
+test('resync: going down a wrong path buzzes', () => {
+  const m = V();
+  m.feed('3141592');
+  const ev = m.feed('777');
+  assert.strictEqual(errs(ev).length, 1);
+  assert.ok(m.errorsAt.has(7) && !m.slipsAt.has(7));
+  assert.strictEqual(m.pos, 7);
+  m.feed('6535');
+  assert.strictEqual(m.pos, 11);
+});
+
+test('resync: correcting yourself ("7… 6") is a slip, no buzz', () => {
+  const m = V();
+  m.feed('3141592');
+  const ev = m.feed('765358');
+  assert.strictEqual(errs(ev).length, 0);
+  assert.strictEqual(m.pos, 12);
+  assert.ok(m.slipsAt.has(7));
 });
 
 test('resync: a digit the recogniser dropped', () => {
   const m = V();
   m.feed('31415926'); // then "5" is lost
   const ev = m.feed('358979');
-  assert.strictEqual(errs(ev).length, 1);
+  assert.strictEqual(errs(ev).length, 0);
   assert.strictEqual(m.pos, 15);
   assert.deepStrictEqual(m.mistakes.map((x) => x.pos), [8]);
 });
@@ -318,15 +346,17 @@ test('resync: the old recoveries still work', () => {
   assert.strictEqual(errs(m.feed('3')).length, 0);
   assert.strictEqual(m.pos, 10);
   m = V();
-  m.feed('3141592657'); m.feed('3'); // said again
-  assert.strictEqual(m.pos, 10);
+  m.feed('3141592657'); m.feed('3'); // said again: wait for a little more proof
+  assert.strictEqual(m.pos, 9);
+  m.feed('58');
+  assert.strictEqual(m.pos, 12);
   assert.strictEqual(m.mistakes.length, 1);
 });
 
 test('resync: a wrong digit then nonsense counts tries', () => {
   const m = V();
   m.feed('31415');
-  m.feed('0'); m.feed('0'); m.feed('0');
+  m.feed('0'); m.feed('0'); m.feed('0'); m.feed('0'); m.feed('0'); m.feed('0');
   assert.ok(m.tries[5] >= 2);
   m.feed('9');
   assert.strictEqual(m.pos, 6);

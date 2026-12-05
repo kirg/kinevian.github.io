@@ -382,18 +382,21 @@
     if (from > sg.start) h += '<span class="dg muted">…</span>';
     else if (sg.start > 0) h += `<span class="ctx">${sg.start > 6 ? '…' : ''}${digitsHTML(Math.max(0, sg.start - 6), sg.start)}</span>`;
     if (from < pos && groupStart(from)) h += '<span class="gap"> </span>';
-    h += digitsHTML(from, pos, (i) => (m.errorsAt.has(i) ? 'slipped' : '') + (R.open && sg.start === 0 && i > st.known ? ' past' : ''));
+    h += digitsHTML(from, pos, (i) => (m.errorsAt.has(i) ? 'slipped' : m.slipsAt.has(i) ? 'slip' : '') + (R.open && sg.start === 0 && i > st.known ? ' past' : ''));
     if (pos < m.end) {
       if (gapBefore(pos, from - 1)) h += '<span class="gap"> </span>';
       h += cursorHTML(R, pos, PI[pos]);
       if (pos === 0) h += '<span class="dot">.</span>';
+      // A digit didn't fit: show what is being heard while waiting to see whether it lines up again.
+      if (m.recovering && m.silent && m.buf) h += `<span class="pending" title="Checking…">${esc(m.buf)}</span>`;
     }
     return h;
   }
   function runStatus() {
-    const R = session, sg = R.segs[R.si], pos = R.m.pos, mis = R.mistakes.length + R.m.mistakes.length;
+    const R = session, sg = R.segs[R.si], pos = R.m.pos, all = R.mistakes.concat(R.m.mistakes);
+    const slips = all.filter((x) => x.slip).length, mis = all.length - slips;
     const prog = R.open ? (sg.start === 0 ? `<span>PR <b>${num(st.known)}</b></span>` : '') : `<span>${num(runDone())} / ${num(runTotal())}</span>`;
-    return `<span>Next: <b>${R.m.done() ? '—' : where(sg, pos)}</b></span><span class="${mis ? 'badn' : ''}">${plural(mis, 'mistake')}</span>${prog}`;
+    return `<span>Next: <b>${R.m.done() ? '—' : where(sg, pos)}</b></span><span class="${mis ? 'badn' : ''}">${plural(mis, 'mistake')}${slips ? ` · ${plural(slips, 'slip')}` : ''}</span>${prog}`;
   }
   function voicePanel() {
     const R = session;
@@ -449,10 +452,13 @@
       R.flash = { pos: err.pos, ch: err.heard };
       R.reveal = shouldReveal(err.tries) ? err.pos : (R.reveal === err.pos ? err.pos : null);
       R.hint = R.reveal === err.pos ? hintLine(gpos(sg, err.pos)) : '';
-      say(R, `✗ ${where(sg, err.pos)} isn't ${err.heard}.` + (R.reveal === err.pos ? ` It's ${err.expected}.` : (fromVoice && !sg.blanks ? ' Say it again, or carry on.' : ' Try again.')), 'bad');
+      say(R, `✗ ${where(sg, err.pos)} isn't ${err.heard}.` + (R.reveal === err.pos ? ` It's ${err.expected}.` : (fromVoice && !sg.blanks ? ' That doesn\'t fit: go back a little and try again.' : ' Try again.')), 'bad');
     } else if (ok) {
       if (st.tick) S.tick();
-      if (R.flash || R.reveal != null) say(R, resumed && resumed.skipped ? '↷ Carried on.' : resumed && resumed.from < resumed.pos ? '↺ Back on track.' : '✓', 'good');
+      if (resumed && resumed.silent) {
+        const marked = resumed.slips.length ? ` ${resumed.slips.map((q) => '#' + num(gpos(sg, q))).join(', ')} marked.` : '';
+        say(R, (resumed.skipped ? '↷ Carried on.' : resumed.from < resumed.pos ? '↺ Back on track.' : '✓ Corrected.') + marked, marked ? 'hint' : 'good', 1200);
+      } else if (R.flash || R.reveal != null) say(R, resumed && resumed.skipped ? '↷ Carried on.' : resumed && resumed.from < resumed.pos ? '↺ Back on track.' : '✓', 'good');
       else if (!R.msgAt || Date.now() - R.msgAt > 1500) say(R, '', '');
       R.flash = null; R.reveal = null; R.hint = '';
       if (R.open && sg.start === 0) {

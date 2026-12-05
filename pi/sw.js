@@ -1,6 +1,6 @@
 /* Pi by Heart service worker: everything is cached on install, so the app works fully offline.
    A new build (docs/pi/stamp_version.py) changes CACHE, which installs the new version. */
-const CACHE = 'pi-b119';
+const CACHE = 'pi-b120';
 const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/version.js', 'js/digits.js', 'js/phrases.js', 'js/core.js', 'js/sound.js', 'js/voice.js', 'js/app.js'];
 self.addEventListener('install', (e) => {
