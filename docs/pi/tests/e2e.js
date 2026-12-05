@@ -135,23 +135,28 @@ async function shot(page, name) { if (shots) await page.screenshot({ path: path.
   await page.waitForSelector('text=Listening');
   // fast speech: a live guess that is wrong, then revised by the recogniser, must not leave a mistake behind
   await page.evaluate(() => window.__say('three point one four one five nine two two five three', false));
-  await page.waitForSelector('.cursor.wrong');
+  await page.waitForSelector('.tape .pending'); // #7 doesn't fit: waiting to see
   await page.evaluate(() => window.__say('three point one four one five', false));
   await page.evaluate(() => window.__say('three point one four one five nine two six five three five eight nine seven nine', true));
   await page.waitForFunction(() => document.querySelector('#runstat').textContent.includes('#15'));
   assert.match(await page.textContent('#runstat'), /0 mistakes/);
-  await page.evaluate(() => window.__say('one', true)); // wrong: digit 15 is 3
-  await page.waitForSelector('.cursor.wrong');
-  assert.match(await page.textContent('#msg'), /digit #15 isn't 1/);
-  await shot(page, '08-voice-mistake');
-  await page.evaluate(() => window.__say('eight nine seven nine three two three', true)); // back up four digits and run past it
+  await page.evaluate(() => window.__say('one', true)); // wrong: digit 15 is 3; no buzz yet
+  await page.evaluate(() => window.__say('eight nine seven nine three two three', true)); // backs up four digits and runs past it
   await page.waitForFunction(() => document.querySelector('#runstat').textContent.includes('#18'));
-  assert.match(await page.textContent('#msg'), /Back on track/);
+  assert.match(await page.textContent('#msg'), /Back on track\. #15 marked/);
+  assert.strictEqual(await page.locator('.cursor.wrong').count(), 0);
   // a slip at #20, and the person just keeps going
   await page.evaluate(() => window.__say('eight four seven two six four three', true));
   await page.waitForFunction(() => document.querySelector('#runstat').textContent.includes('#25'));
-  assert.match(await page.textContent('#msg'), /Carried on/);
-  assert.match(await page.textContent('#runstat'), /2 mistakes/);
+  assert.match(await page.textContent('#msg'), /Carried on\. #20 marked/);
+  assert.strictEqual(await page.locator('.tape .slip').count(), 2);
+  assert.match(await page.textContent('#runstat'), /0 mistakes · 2 slips/);
+  await shot(page, '08-voice-slips');
+  // completely off track: that buzzes
+  await page.evaluate(() => window.__say('one one one', true));
+  await page.waitForSelector('.cursor.wrong');
+  assert.match(await page.textContent('#msg'), /digit #25 isn't 1/);
+  await shot(page, '08b-voice-mistake');
   await page.click('.stack >> text=Finish');
   await page.waitForSelector('text=You got to digit #24');
   assert.match(await page.textContent('.pr-up'), /4\s*→\s*14/);

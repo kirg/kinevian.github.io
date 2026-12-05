@@ -132,6 +132,8 @@ h2 { font-size: 17px; font-weight: 650; }
 .tape { font-size: 24px; line-height: 1.55; overflow-wrap: anywhere; max-height: 7.75em; overflow-y: auto; min-height: 1.6em; }
 .tape .ctx { font-size: .9em; }
 .tape .slipped { text-decoration: underline wavy var(--red); text-underline-offset: 5px; }
+.tape .slip, .tape .past.slip { color: var(--amber); background: var(--amber-l); border-radius: 4px; text-decoration: underline dotted var(--amber); text-underline-offset: 5px; }
+.tape .pending { color: var(--muted); opacity: .55; margin-left: 2px; letter-spacing: .04em; }
 .cursor { display: inline-block; width: .8em; height: 1.2em; vertical-align: -0.2em; border-bottom: 3px solid var(--acc); background: var(--acc-l); font-family: var(--mono); text-align: center; line-height: 1.2em; animation: blink 1.2s ease-in-out infinite; }
 .cursor.wrong { color: var(--red); background: var(--red-l); border-color: var(--red); animation: shake .3s; }
 .cursor.reveal { color: var(--amber); background: var(--amber-l); border-color: var(--amber); animation: none; }
