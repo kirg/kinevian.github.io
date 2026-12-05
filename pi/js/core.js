@@ -339,12 +339,17 @@
     const seen = new Set();
     return out.sort((x, y) => y.score - x.score).filter((h) => !seen.has(h.text) && seen.add(h.text));
   }
-  // Four digits is the natural rhythm; other lengths need a strong pattern or a zero at an edge to win.
-  const PHRASE_BASE = { 2: -2.6, 3: 0.9, 4: 3, 5: 1.1, 6: -0.6, 7: -2.2 };
+  // The chosen length is the natural rhythm; other lengths need a strong pattern or a zero at an edge to win.
+  const BASES = {
+    4: { 2: -2.6, 3: 0.9, 4: 3, 5: 1.1, 6: -0.6, 7: -2.2 },
+    5: { 2: -3.2, 3: -0.8, 4: 1.3, 5: 3, 6: 1.1, 7: -0.6, 8: -2.2 },
+    6: { 2: -3.6, 3: -1.8, 4: -0.2, 5: 1.3, 6: 3, 7: 1.1, 8: -0.6, 9: -2.2 },
+  };
   const STRONG = 2.5;
-  /** How good a string of digits is as one phrase. */
-  function phraseScore(s) {
-    let v = PHRASE_BASE[s.length];
+  /** How good a string of digits is as one phrase, for phrases of about `target` digits. */
+  function phraseScore(s, target) {
+    let v = BASES[target || 4][s.length];
+    if (v == null) return -Infinity;
     describe(s).filter((h) => h.score >= STRONG).slice(0, 2).forEach((h, k) => { v += (k ? 0.3 : 1) * 1.6 * (h.score - 1.5) * Math.pow((h.b - h.a) / s.length, 1.5); });
     if (s[0] === '0') v += 1.3;
     if (s[s.length - 1] === '0') v += 1.3;
@@ -355,19 +360,36 @@
     if (i <= 0 || D[i - 1] !== D[i]) return 0;
     return D[i - 2] === D[i] || D[i + 1] === D[i] ? 6 : 0.6;
   }
-  /** Splits the decimals into phrases (best total score); returns their lengths as a string like "4434…". */
-  function segment(decimals) {
+  /**
+   * Splits the decimals into phrases (best total score); returns their lengths as a string like "4434…".
+   * opts.target: the usual phrase length (4, 5 or 6). opts.block: if set (e.g. 50), no phrase crosses a multiple
+   * of it, so #50, #100, #150… always end a phrase.
+   */
+  function segment(decimals, opts) {
+    const target = (opts && opts.target) || 4, block = (opts && opts.block) || 0, table = BASES[target];
+    const lens = Object.keys(table).map(Number);
     const N = decimals.length, best = new Float64Array(N + 1).fill(-Infinity), from = new Int32Array(N + 1);
     best[0] = 0;
     for (let i = 1; i <= N; i++) {
-      for (let L = 2; L <= 7 && L <= i; L++) {
-        const v = best[i - L] + phraseScore(decimals.slice(i - L, i)) - cutCost(decimals, i - L);
+      for (const L of lens) {
+        if (L > i || best[i - L] === -Infinity) continue;
+        if (block && Math.floor((i - L) / block) !== Math.floor((i - 1) / block)) continue;
+        const v = best[i - L] + phraseScore(decimals.slice(i - L, i), target) - cutCost(decimals, i - L);
         if (v > best[i]) { best[i] = v; from[i] = i - L; }
       }
     }
-    const lens = [];
-    for (let i = N; i > 0; i = from[i]) lens.push(i - from[i]);
-    return lens.reverse().join('');
+    const out = [];
+    for (let i = N; i > 0; i = from[i]) out.push(i - from[i]);
+    return out.reverse().join('');
+  }
+  /** Fixed-length groups, restarting at every multiple of `block` (if set). */
+  function fixedLens(n, block, total) {
+    let out = '';
+    for (let p = 0; p < total;) {
+      const stop = block ? Math.min(total, (Math.floor(p / block) + 1) * block) : total;
+      const L = Math.min(n, stop - p); out += String(L); p += L;
+    }
+    return out;
   }
   /** Phrase lookups from the lengths string: starts are π positions (decimal 1 is the first digit after the point). */
   function makePhrases(lens, cuts) {
@@ -410,6 +432,6 @@
   }
 
   const api = { wordsToDigits, Matcher, dayKey, addDays, streak, nextChunk, lessonSteps, weakList, weakSegments,
-    spotSegments, blankSegments, checkPlan, describe, phraseScore, segment, makePhrases, nextLesson, updateWeak, nextMilestone, prevMilestone, findAll, FULL_CHECK_MAX, MILESTONES };
+    spotSegments, blankSegments, checkPlan, describe, phraseScore, segment, fixedLens, makePhrases, nextLesson, updateWeak, nextMilestone, prevMilestone, findAll, FULL_CHECK_MAX, MILESTONES };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.PiCore = api;
 })(this);

@@ -199,6 +199,46 @@ async function shot(page, name) { if (shots) await page.screenshot({ path: path.
   assert.strictEqual((await page.textContent('.stepper b')).trim(), '6');
   await shot(page, '12-settings');
 
+  // phrasing: fixed groups of 5, then phrases of about 5, then back to about 4
+  const preview = async () => (await page.textContent('.preview')).replace(/\s+/g, ' ').trim();
+  assert.ok((await preview()).startsWith('3.1415 9265 3589'));
+  await page.click('[data-act="phr-mode"][data-m="f"]');
+  await page.click('[data-act="phr-len"][data-n="5"]');
+  assert.ok((await preview()).startsWith('3.14159 26535 89793'));
+  await page.click('[data-act="phr-mode"][data-m="p"]');
+  assert.ok((await preview()).startsWith('3.14159 26535 8979 3238'));
+  await page.click('[data-act="phr-len"][data-n="4"]');
+  await page.click('[data-act="phr-50"]'); // off: phrases may cross #50
+  assert.ok(!(await page.isChecked('[data-act="phr-50"]')));
+  await page.click('[data-act="phr-50"]');
+
+  // edit phrasing in the Digits tab: split 693993 into 69 | 3993; it is remembered after a reload
+  await page.click('.tab:has-text("Digits")');
+  await page.click('[data-act="ref-edit"]');
+  await page.click('#ref [data-i="43"]');
+  const phraseOf = (i) => page.evaluate((n) => {
+    let a = n, b = n + 1;
+    const gapBefore = (k) => { const el = document.querySelector(`#ref [data-i="${k}"]`); const prev = el && el.previousElementSibling; return !prev || prev.classList.contains('gap'); };
+    while (!gapBefore(a)) a--;
+    while (document.querySelector(`#ref [data-i="${b}"]`) && !gapBefore(b)) b++;
+    return window.PI_DIGITS.slice(a, b);
+  }, i);
+  assert.strictEqual(await phraseOf(41), '69');
+  await page.reload();
+  await page.waitForSelector('#ref .rrow');
+  assert.strictEqual(await phraseOf(41), '69');
+  assert.strictEqual(await phraseOf(44), '3993');
+  await page.click('[data-act="ref-edit"]');
+  await page.click('#ref [data-i="43"]'); // join again
+  assert.strictEqual(await phraseOf(41), '693993');
+  await page.click('#ref [data-i="47"]'); // join 7510 onto it: your own break
+  assert.strictEqual(await phraseOf(41), '6939937510');
+  await page.click('.tab:has-text("Settings")');
+  await page.waitForSelector('text=Your own phrase breaks: 1');
+  page.once('dialog', (d) => d.accept());
+  await page.click('[data-act="phr-reset"]');
+  await page.waitForSelector('text=Your own phrase breaks: 0');
+
   // offline: reload with the network cut
   await page.goto(base);
   await page.evaluate(() => navigator.serviceWorker.ready);

@@ -185,19 +185,25 @@ test('memory hints', () => {
 });
 
 test('phrases', () => {
-  const lens = require('../../../pi/js/phrases.js');
-  assert.match(lens, /^[2-7]+$/);
-  assert.strictEqual([...lens].reduce((n, c) => n + +c, 0), 10000);
-  const ph = C.makePhrases(lens);
+  const P = require('../../../pi/js/phrases.js');
+  for (const k of ['p4', 'p4b', 'p5', 'p5b', 'p6', 'p6b']) {
+    assert.match(P[k], /^[2-9]+$/, k);
+    assert.strictEqual([...P[k]].reduce((n, c) => n + +c, 0), 10000, k);
+    const t = +k[1], share = [...P[k]].filter((c) => +c === t).length / P[k].length;
+    assert.ok(share > 0.6, `${k}: mostly ${t}-digit phrases (${share})`);
+  }
+  const ph = C.makePhrases(P.p4b);
   const at = (p) => PI.slice(...ph.bounds(ph.at(p)));
   assert.strictEqual(at(1), '1415');
   assert.strictEqual(at(41), '693993');
+  assert.strictEqual(at(101), '8214');
   assert.strictEqual(at(110), '5132');
   assert.strictEqual(at(762), '999999'); // the Feynman point stays whole
-  const four = [...lens].filter((c) => c === '4').length;
-  assert.ok(four / lens.length > 0.75, 'mostly four-digit phrases');
+  for (let m = 51; m < 10000; m += 50) assert.ok(ph.isStart(m), `a phrase starts at #${m}`);
+  const free = C.makePhrases(P.p4);
+  assert.ok(!Array.from({ length: 199 }, (_, k) => 51 + 50 * k).every((m) => free.isStart(m)), 'without the option, phrases may cross #50');
   // the person's own cuts
-  const mine = C.makePhrases(lens, { 43: true, 5: false });
+  const mine = C.makePhrases(P.p4b, { 43: true, 5: false });
   assert.strictEqual(PI.slice(...mine.bounds(mine.at(41))), '69');
   assert.strictEqual(PI.slice(...mine.bounds(mine.at(43))), '3993');
   assert.strictEqual(PI.slice(...mine.bounds(mine.at(1))), '14159265');
@@ -206,4 +212,12 @@ test('phrases', () => {
   assert.deepStrictEqual(C.nextLesson(40, 5, ph, PI.length), { start: 41, end: 47 });
   assert.deepStrictEqual(C.nextLesson(40, 10, ph, PI.length), { start: 41, end: 51 });
   assert.deepStrictEqual(C.nextLesson(42, 5, ph, PI.length), { start: 43, end: 47 }); // finishes a phrase started earlier
+});
+
+test('fixed groups', () => {
+  assert.strictEqual(C.fixedLens(5, 50, 100), '5'.repeat(20));
+  assert.strictEqual(C.fixedLens(4, 50, 100), '444444444444' + '2' + '444444444444' + '2');
+  assert.strictEqual(C.fixedLens(4, 0, 10), '442');
+  const ph = C.makePhrases(C.fixedLens(3, 50, 10000));
+  assert.ok(ph.isStart(51) && ph.isStart(4) && ph.isStart(49) && !ph.isStart(50));
 });

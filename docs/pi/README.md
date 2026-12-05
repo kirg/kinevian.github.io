@@ -17,11 +17,15 @@ Voice recitation is the centre of the app; the keypad is always there as a fallb
   with a nudge to lock digits in when the learning zone grows large. (3) *Challenges*. A streak counts days with
   a recital or a lesson.
 - **Phrases, not fixed groups**: the decimals are cut into short phrases, like lines of a poem
-  (`pi/js/phrases.js`, made by `docs/pi/tools/make_phrases.js` with `PiCore.segment`). Four digits is the default
-  rhythm (about 87% of phrases); a phrase is longer or shorter only when that keeps a strong pattern whole
-  (693993, 999999) or puts a 0 at its edge (7950, 7510, 5820). Cutting between equal digits is penalised, and
-  cutting a run of three or more is ruled out in practice. Lessons take whole phrases, about `perDay` digits.
-  People can re-cut phrases themselves ("Change where the phrases break" in a lesson; stored as `st.cuts`).
+  (`pi/js/phrases.js`, made by `docs/pi/tools/make_phrases.js` with `PiCore.segment`). Settings choose the style:
+  phrases of about 4, 5 or 6 digits (pre-computed as `p4`, `p5`, `p6`), or fixed groups of 3–6 (`PiCore.fixedLens`).
+  A phrase is longer or shorter than the chosen length only when that keeps a strong pattern whole
+  (693993, 999999) or puts a 0 at its edge (7950, 7510, 5820). Cutting between equal digits is penalised.
+  With "Break at every 50th digit" (on by default; the `b` variants) no phrase crosses #50, #100, #150…, and
+  reference rows restart there. Lessons take whole phrases, about `perDay` digits.
+- **Your own phrasing**: tap between digits in a lesson, or tap digits in the Digits tab's "✂️ Edit phrasing"
+  mode, to break or join phrases. Edits are remembered per style in `st.cutsBy[style]` (a position mapped to
+  true starts a phrase there, false joins it to the one before) and used everywhere; Settings can undo them.
 - **Memory hints** (`PiCore.describe`): repeats, mirrors, a block that comes twice, counting up/down, doubling,
   a neat sequence shuffled ("8214: like 8421, with the 4 moved to the end"), sums and products between
   neighbours ("5132: 5+1 = 3×2 and 5×1 = 3+2"), x then x², only a few different digits ("only 3s, 6s and 9s,
