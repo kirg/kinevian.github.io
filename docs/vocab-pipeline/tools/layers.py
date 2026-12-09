@@ -325,6 +325,12 @@ def cmd_pack(a):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     manifest = {"schema": "wordwise.pack/1", "built": str(date.today()), "card_schema": "wordwise.card/1", "languages": {}}
+    tr_rows = {}                                   # translation layer: content/tr/<to>.jsonl, rows keyed by card id
+    for tp in sorted((Path(a.cards) / "tr").glob("*.jsonl")) if (Path(a.cards) / "tr").exists() else []:
+        for line in tp.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                r = json.loads(line)
+                tr_rows.setdefault(r["id"], {})[r.get("to") or tp.stem] = {k: v for k, v in r.items() if k not in ("id", "to")}
     for lang in LANGS + ["la"]:
         cp = Path(a.cards) / f"{lang}.jsonl"
         if not cp.exists():
@@ -342,6 +348,8 @@ def cmd_pack(a):
             for k in STRIP_FROM_PACK:
                 c.pop(k, None)
             ext = dict(c.get("ext") or {})
+            if c["id"] in tr_rows:
+                ext["tr"] = tr_rows[c["id"]]
             for name, rows in layers.items():
                 r = rows.get(c["id"])
                 if r and isinstance(r.get("data"), dict):

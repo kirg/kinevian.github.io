@@ -62,6 +62,7 @@ def main():
     ap.add_argument("--levels", default="5,6,7,8")
     ap.add_argument("--count", type=int, default=250)
     ap.add_argument("--base", default="de")
+    ap.add_argument("--track", default="learner", choices=["learner", "native"])
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     out = Path(a.out)
@@ -80,8 +81,8 @@ def main():
                     for r in chunk:
                         r = dict(r); r["theme"] = ""; w.writerow(r)
                 bd = Path(td) / jid
-                subprocess.run([sys.executable, str(HERE / "make_batches.py"), str(csvp), "--lang", a.lang, "--track", "learner", "--base", a.base,
-                                "--size", str(len(chunk) + 1), "--combine", "--agent", "--out", str(bd)], check=True, capture_output=True)
+                subprocess.run([sys.executable, str(HERE / "make_batches.py"), str(csvp), "--lang", a.lang, "--track", a.track] + (["--base", a.base] if a.track == "learner" else []) +
+                               ["--size", str(len(chunk) + 1), "--combine", "--agent", "--out", str(bd)], check=True, capture_output=True)
                 msg = (bd / f"{a.lang}-mix-001.txt").read_text(encoding="utf-8")
                 fname = f"wordwise-{a.lang}-mix-001.jsonl"
                 body = clean_tail(msg, fname, jid, f"{jid}.jsonl")

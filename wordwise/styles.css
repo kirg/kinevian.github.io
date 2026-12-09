@@ -243,3 +243,8 @@ html, body { touch-action: manipulation; -webkit-touch-callout: none; }
 
 .btn.primary[disabled] { opacity: .45; }
 .save-state.unsaved { color: var(--orange-d); font-weight: 600; }
+
+/* translations below the original text */
+.tl { display: block; margin-top: 4px; color: var(--muted); font-style: italic; font-size: .94em; border-left: 3px solid var(--line2); padding-left: 8px; }
+.gl { color: var(--muted); font-size: .92em; } .gl::before { content: "– "; }
+.tl-only { color: var(--muted); font-style: italic; font-size: .95em; font-weight: 400; }

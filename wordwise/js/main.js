@@ -78,7 +78,7 @@
   };
   function idLang(id) { return String(id).split(':')[0]; }
   function now() { return Date.now(); }
-  function cardOpts() { var p = P(); return { mode: p.mode, full: p.grammar === 'full', trl: p.trLangs || [], native: p.native || 'de' }; }
+  function cardOpts() { var p = P(); return { mode: p.mode, full: p.grammar === 'full', trl: p.trLangs || [], native: p.native || 'de', expl: p.expl || 'both' }; }
   function qOpts(extra) { return Object.assign({ mode: P().mode, native: P().native || 'de', choices: P().choices || 0, rnd: Math.random }, extra || {}); }
 
   /* ---------- speech ---------- */
@@ -523,7 +523,7 @@
     if (ui.sheet && ui.sheet.key && ui.sheet.key !== key) ui.sheet = null;           // moving on to another page or word closes the sheet
     if (ui.sheet && ui.sheet.stack.length) {
       var sc = WW.card(ui.sheet.stack[ui.sheet.stack.length - 1]);
-      if (sc) sheetHtml = V.sheet({ card: sc, mode: p.mode, native: p.native || 'de', canBack: ui.sheet.stack.length > 1, canOpen: r.name !== 'session' });
+      if (sc) sheetHtml = V.sheet({ card: sc, mode: p.mode, native: p.native || 'de', expl: p.expl || 'both', canBack: ui.sheet.stack.length > 1, canOpen: r.name !== 'session' });
     }
     app.innerHTML = V.layout(html, { nav: nav, route: r.name, toast: ui.toast, sheet: sheetHtml });
     if (sheetHtml) { var sb = app.querySelector('.sheet [data-action=sheet-close]'); if (sb && !ui.sheetFocused) { sb.focus({ preventScroll: true }); ui.sheetFocused = true; } } else ui.sheetFocused = false;
@@ -613,7 +613,7 @@
       p.name = (d.name || p.name).trim() || p.name; p.mode = d.mode; p.spelling = d.spelling; p.perDay = Math.max(1, Math.min(20, parseInt(d.perDay, 10) || p.perDay || 5));
       p.trLangs = [].concat(d.trLangs || []).filter(function (l) { return ['de', 'en', 'fr'].indexOf(l) >= 0; }); p.translations = p.trLangs.length > 0;
       p.choices = Math.max(3, Math.min(6, parseInt(d.choices, 10) || p.choices || 0)) || null; p.sfx = d.sfx !== 'off';
-      p.bg = d.bg || 'cream'; p.grammar = d.grammar; p.settingsAt = Date.now();
+      p.expl = ['both', 'own', 'original'].indexOf(d.expl) >= 0 ? d.expl : 'both'; p.bg = d.bg || 'cream'; p.grammar = d.grammar; p.settingsAt = Date.now();
       var av2 = WW.content.available, langs2 = [].concat(d.langs || p.langs).filter(function (l) { return av2.indexOf(l) >= 0; });
       if (langs2.length) { p.langs = langs2; if (d.native) p.native = d.native; }
       var lb2 = levelsFrom(d, p.langs);
