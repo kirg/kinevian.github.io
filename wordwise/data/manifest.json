@@ -1,6 +1,6 @@
 {
   "schema": "wordwise.pack/1",
-  "built": "2026-12-02",
+  "built": "2026-12-09",
   "card_schema": "wordwise.card/1",
   "languages": {
     "en": {
@@ -23,8 +23,8 @@
     "de": {
       "cards": 1500,
       "skipped_needs_fix": 0,
-      "bytes": 3858210,
-      "bytes_gzip": 958065,
+      "bytes": 3859994,
+      "bytes_gzip": 958689,
       "layers": {},
       "levels": {
         "3": 250,

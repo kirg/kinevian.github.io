@@ -27,6 +27,7 @@ ARTICLES = ("der ", "die ", "das ", "le ", "la ", "les ", "l'", "l’", "the ", 
 NATIVE = {1: "grade 2, age 7-8", 2: "grade 3, age 8-9", 3: "grade 4, age 9-10", 4: "grade 5, age 10-11", 5: "grade 6, age 11-12",
           6: "grade 7, age 12-13", 7: "grade 8, age 13-14", 8: "grades 9-10, age 14-16", 9: "grades 11-12, age 16-18",
           10: "college", 11: "advanced adult", 12: "expert / literary"}
+GRE = {9: "B2+: educated everyday vocabulary (advanced)", 10: "C1: GRE basics", 11: "GRE core vocabulary", 12: "GRE advanced: rare and literary words"}
 LATIN = {1: "Latin year 1, first half", 2: "Latin year 1, second half", 3: "Latin year 2, first half", 4: "Latin year 2, second half",
          5: "Latin year 3, first half", 6: "Latin year 3, second half", 7: "Latin year 4, first half (author reading)", 8: "Latin year 4, second half (author reading)"}
 LEARNER = {1: "Pre-A1", 2: "A1", 3: "A1+", 4: "A2", 5: "A2+", 6: "B1", 7: "B1+", 8: "B2", 9: "B2+", 10: "C1", 11: "C1+", 12: "C2"}
@@ -134,6 +135,8 @@ def main():
     out = Path(a.out or f"batches/{a.lang}")
     out.mkdir(parents=True, exist_ok=True)
     levels = LATIN if a.lang == "la" else LEARNER if a.track == "learner" else NATIVE
+    if a.lang == "en" and a.track == "learner":
+        levels = dict(levels); levels.update(GRE)
     a.standalone = a.standalone or a.agent
     rules = core_prompt() if a.standalone else ""
     by_wl = {}

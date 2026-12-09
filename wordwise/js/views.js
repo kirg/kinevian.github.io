@@ -77,7 +77,8 @@
       '<div class="row between"><h2 class="sheet-word" lang="' + c.lang + '">' + V.wordHTML(c) + '</h2><div class="row gap">' +
       speakBtn(c.lemma, 'Listen', 0, c.lang) + '<button type="button" class="icon-btn" data-action="sheet-close" aria-label="Close">' + ICON.close + '</button></div></div>' +
       '<p class="muted small">' + E(WW.POS_LABEL[c.pos] || c.pos) + (tr && c.lang !== nat ? ' · ' + E(tr) : '') + '</p>' +
-      '<p class="def" lang="' + dl + '">' + V.linkify(kid ? s.kid_def : (s.adult_def || s.kid_def), dl, c) + '</p>';
+      '<p class="def" lang="' + dl + '">' + V.linkify(kid ? s.kid_def : (s.adult_def || s.kid_def), dl, c) + '</p>' +
+      (function () { var t = (c.tr || {})[nat], x = t && (kid ? t.kid_def : (t.adult_def || t.kid_def)); return x && dl !== nat && o.expl !== 'original' ? '<p class="def tl-only" lang="' + nat + '">' + (nat === 'de' ? T : E)(x) + '</p>' : ''; })();
     if ((s.examples || [])[0]) h += '<p class="muted small" lang="' + c.lang + '">' + V.linkify(s.examples[0].text, c.lang, c, true) + '</p>';
     h += '<div class="row gap wrap">' + (o.canBack ? btn('Back', 'sheet-back', '', 'small ghost') : '') + (o.canOpen ? btn('Open the full card', 'sheet-open', ' data-id="' + E(c.id) + '"', 'small') : '') + '</div></section>';
     return h;
@@ -143,6 +144,14 @@
     return '<fieldset class="field"><legend>Background colour (light mode)</legend><div class="swatches">' + BGS.map(function (b) {
       return '<label class="swatch"><input type="radio" name="bg" value="' + b[0] + '"' + (cur === b[0] ? ' checked' : '') + '><span style="background:' + b[2] + '" title="' + b[1] + '"></span><small>' + b[1] + '</small></label>';
     }).join('') + '</div></fieldset>';
+  };
+  /* how the explanations (word story, memory tip, related words, notes) are shown when they are written in another language than the learner's own */
+  V.explField = function (p) {
+    var cur = p.expl || 'both', nm = LN[p.native || 'de'] || 'my language';
+    var rad = function (val, label) { return '<label class="radio"><input type="radio" name="expl" value="' + val + '"' + (cur === val ? ' checked' : '') + '><span><b>' + label + '</b></span></label>'; };
+    return '<fieldset class="field"><legend>Explanations in other languages</legend>' +
+      '<small class="muted">Word story, memory tip, related words and notes can come with a translation into ' + E(nm) + ' (as far as translations exist).</small>' +
+      rad('both', 'Original and ' + E(nm)) + rad('own', 'Only ' + E(nm) + ' (where there is a translation)') + rad('original', 'Only the original') + '</fieldset>';
   };
   V.perDayField = function (val) {
     val = Math.max(1, Math.min(20, parseInt(val, 10) || 5));
@@ -300,18 +309,26 @@
     /* meaning */
     var dl = V.defLang(c), lk = o.links !== false;
     var L = function (text, lang, withMarks) { return lk ? V.linkify(text, lang, c, withMarks) : (lang === 'de' ? T : E)(text); };
-    var meaning = '<p class="def" lang="de">' + L(kid ? s.kid_def : s.adult_def, dl) + '</p>';
-    if (!kid && s.kid_def) meaning += '<p class="muted small" lang="de">' + L(s.kid_def, dl) + '</p>';
+    var nat0 = o.native || 'de', trs = (c.tr || {})[nat0] || null, expl = o.expl || 'both';
+    var nl = (c.lang === 'en' && c.wl >= 9) ? 'en' : 'de';                    // language of the word story, tips and notes
+    /* original text plus, below it, the translation into the learner's own language (when there is one and it is wanted) */
+    var BI = function (origHtml, srcLang, tx) {
+      if (!tx || srcLang === nat0 || expl === 'original') return origHtml;
+      var t = '<span class="tl" lang="' + nat0 + '">' + (nat0 === 'de' ? T : E)(tx) + '</span>';
+      return expl === 'own' ? t : origHtml + t;
+    };
+    var meaning = '<p class="def" lang="de">' + BI(L(kid ? s.kid_def : s.adult_def, dl), dl, trs && (kid ? trs.kid_def : trs.adult_def)) + '</p>';
+    if (!kid && s.kid_def) meaning += '<p class="muted small" lang="de">' + BI(L(s.kid_def, dl), dl, trs && trs.kid_def) + '</p>';
     var nat = o.native || 'de', learner = c.lang !== nat, base = WW.baseLang({ native: nat }, c), trl = o.trl || [], showTr = trl.length > 0 || learner;
     var trLangs = function (tr) {                    // learners see their own language; others see every other language
       return Object.keys(tr || {}).filter(function (l) { return l !== c.lang && tr[l] && (trl.indexOf(l) >= 0 || (learner && l === base)); }).sort(function (x, y) { return (y === base) - (x === base); });
     };
     if (showTr && s.translations) {
-      var trs = trLangs(s.translations).map(function (l) { return LN[l] + ': <b>' + E(s.translations[l]) + '</b>'; });
-      if (trs.length) meaning += '<p class="tr">' + trs.join(' · ') + '</p>';
+      var trChips = trLangs(s.translations).map(function (l) { return LN[l] + ': <b>' + E(s.translations[l]) + '</b>'; });
+      if (trChips.length) meaning += '<p class="tr">' + trChips.join(' · ') + '</p>';
     }
     h += sec('Meaning', meaning);
-    if (kid && s.adult_def) more += sec('In more detail', '<p lang="de">' + L(s.adult_def, dl) + '</p>');
+    if (kid && s.adult_def) more += sec('In more detail', '<p lang="de">' + BI(L(s.adult_def, dl), dl, trs && trs.adult_def) + '</p>');
 
     /* examples */
     h += sec('Examples', '<ul class="examples">' + (s.examples || []).map(function (e) {
@@ -327,33 +344,35 @@
         return chip('<b>' + T(r.form) + '</b> ' + T(r.lang || '') + (r.meaning ? ' · ' + T(r.meaning) : ''), 'root');
       }).join('');
       var sure = et.confidence === 'low' ? '<p class="note">Not certain: word histories like this can be disputed.</p>' : '';
-      h += sec('Word story', '<p lang="de">' + T(story) + '</p>' + (roots ? '<div class="chips">' + roots + '</div>' : '') + sure, 'story');
+      var storyTr = trs && (kid ? trs.etym_kid : (et.adult ? trs.etym_adult : trs.etym_kid));
+      h += sec('Word story', '<p lang="' + nl + '">' + BI((nl === 'de' ? T : E)(story), nl, storyTr) + '</p>' + (roots ? '<div class="chips">' + roots + '</div>' : '') + sure, 'story');
     }
 
     /* memory tip */
     var tip = (c.mnemonics || []).filter(function (m) { return m.audience === (kid ? 'kid' : 'adult'); })[0] || (c.mnemonics || [])[0];
-    if (tip) h += sec('Memory tip', '<p lang="de">' + T(tip.text) + '</p>', 'tip');
+    if (tip) h += sec('Memory tip', '<p lang="' + nl + '">' + BI((nl === 'de' ? T : E)(tip.text), nl, trs && trs['mnemonic_' + (tip.audience === 'kid' ? 'kid' : 'adult')]) + '</p>', 'tip');
 
     /* grammar: always for nouns (article, plural), case tables when "full" */
     var gram = grammarHTML(c, o);
     if (gram) h += sec('Grammar', gram);
 
     /* related words */
-    var rel = '';
-    if ((c.synonyms || []).length) rel += '<p><span class="muted">Similar:</span> ' + c.synonyms.map(function (x) { return '<b>' + T(x.word) + '</b>' + (x.note ? ' <span class="muted">(' + T(x.note) + ')</span>' : ''); }).join(', ') + '</p>';
-    if ((c.antonyms || []).length) rel += '<p><span class="muted">Opposite:</span> ' + c.antonyms.map(function (x) { return '<b>' + T(x) + '</b>'; }).join(', ') + '</p>';
-    if ((c.family || []).length) rel += '<p><span class="muted">Word family:</span> ' + c.family.map(T).join(', ') + '</p>';
-    if ((c.collocations || []).length) rel += '<p><span class="muted">Often used:</span> ' + c.collocations.map(T).join(' · ') + '</p>';
+    var rel = '', G = (trs && trs.gloss) || {}, fw = c.lang === 'de' ? T : E;
+    var gl = function (w) { return G[w] ? ' <span class="gl">' + (nat0 === 'de' ? T : E)(G[w]) + '</span>' : ''; };
+    if ((c.synonyms || []).length) rel += '<p><span class="muted">Similar:</span> ' + c.synonyms.map(function (x, i) { return '<b>' + fw(x.word) + '</b>' + gl(x.word) + (x.note ? ' <span class="muted">(' + BI((nl === 'de' ? T : E)(x.note), nl, trs && trs.synonym_notes && trs.synonym_notes[i]) + ')</span>' : ''); }).join(', ') + '</p>';
+    if ((c.antonyms || []).length) rel += '<p><span class="muted">Opposite:</span> ' + c.antonyms.map(function (x) { return '<b>' + fw(x) + '</b>' + gl(x); }).join(', ') + '</p>';
+    if ((c.family || []).length) rel += '<p><span class="muted">Word family:</span> ' + c.family.map(function (x) { return fw(x) + gl(x); }).join(', ') + '</p>';
+    if ((c.collocations || []).length) rel += '<p><span class="muted">Often used:</span> ' + c.collocations.map(function (x, i) { return fw(x) + (trs && trs.collocations && trs.collocations[i] && expl !== 'original' ? ' <span class="gl">' + (nat0 === 'de' ? T : E)(trs.collocations[i]) + '</span>' : ''); }).join(' · ') + '</p>';
     if (rel) more += sec('Related words', rel);
 
     /* bridges to other languages */
     if ((c.bridges || []).length) {
-      more += sec('Other languages', '<ul class="bridges">' + c.bridges.map(function (b) {
+      more += sec('Other languages', '<ul class="bridges">' + c.bridges.map(function (b, bi) {
         return '<li><span class="lang">' + E(String(b.lang).toUpperCase()) + '</span> <b>' + E(b.word) + '</b> ' +
-          chip(E(BRIDGE_LABEL[b.type] || b.type), b.type === 'false_friend' ? 'warn' : '') + (b.note ? '<div class="muted small" lang="de">' + T(b.note) + '</div>' : '') + '</li>';
+          chip(E(BRIDGE_LABEL[b.type] || b.type), b.type === 'false_friend' ? 'warn' : '') + (b.note ? '<div class="muted small" lang="' + nl + '">' + BI((nl === 'de' ? T : E)(b.note), nl, trs && trs.bridge_notes && trs.bridge_notes[bi]) + '</div>' : '') + '</li>';
       }).join('') + '</ul>');
     }
-    if ((c.watch_out || []).length) more += sec('Watch out', '<ul class="plain">' + c.watch_out.map(function (w) { return '<li lang="de">' + T(w) + '</li>'; }).join('') + '</ul>', 'warnbox');
+    if ((c.watch_out || []).length) more += sec('Watch out', '<ul class="plain">' + c.watch_out.map(function (w, wi) { return '<li lang="' + nl + '">' + BI((nl === 'de' ? T : E)(w), nl, trs && trs.watch_out && trs.watch_out[wi]) + '</li>'; }).join('') + '</ul>', 'warnbox');
 
     if (kid && more) h += '<details class="more"><summary>More about this word</summary>' + more + '</details>';
     else h += more;
@@ -551,6 +570,7 @@
       V.langFields(o, p) +
       V.perDayField(p.perDay) +
       V.bgField(p.bg) +
+      V.explField(p) +
       V.trField(p, o.languages) +
       '<label class="field"><span>Answer choices: <output class="choices-out" aria-live="polite">' + (p.choices || (p.mode === 'kid' ? 3 : 4)) + '</output></span><input type="range" name="choices" min="3" max="6" step="1" value="' + (p.choices || (p.mode === 'kid' ? 3 : 4)) + '" aria-label="Number of answer choices"></label>' +
       '<fieldset class="field"><legend>Sound effects</legend>' + radio('sfx', 'on', 'On', p.sfx === false ? 'off' : 'on') + radio('sfx', 'off', 'Off', p.sfx === false ? 'off' : 'on') + '</fieldset>' +

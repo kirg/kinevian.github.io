@@ -154,7 +154,7 @@
       try { var c = JSON.parse(line); if (c && c.id && c.lemma && c.lang) { cards.push(c); langs[c.lang] = 1; } } catch (e) { /* skip a broken line */ }
     });
     WW.content.cards = WW.content.cards.filter(function (c) { return !langs[c.lang]; });
-    cards.forEach(function (c) { addForms(c); WW.content.cards.push(c); });
+    cards.forEach(function (c) { c.tr = (c.ext && c.ext.tr) || {}; addForms(c); WW.content.cards.push(c); });
     Object.keys(langs).forEach(function (l) { WW.content.loadedLangs[l] = true; });
     reindex();
     return cards.length;
@@ -229,6 +229,7 @@
   var LATIN = { 1: 'Year 1, first half', 2: 'Year 1, second half', 3: 'Year 2, first half', 4: 'Year 2, second half', 5: 'Year 3, first half', 6: 'Year 3, second half', 7: 'Year 4, first half (authors)', 8: 'Year 4, second half (authors)' };
   WW.levelLabel = function (wl, lang, native) {
     if (lang === 'la') return 'Latin ' + (LATIN[wl] || 'level ' + wl);
+    if (lang === 'en' && native !== 'en' && wl >= 9) return ({ 9: 'Advanced (B2+)', 10: 'C1 (GRE basics)', 11: 'GRE core', 12: 'GRE advanced' }[wl]) || ('Level ' + wl);
     if (lang && native && lang !== native) return CEFR[wl] ? 'Level ' + CEFR[wl] : 'Level ' + wl;
     return (GRADE[wl] || 'Level ' + wl) + ' words' + (AGE[wl] ? ' (age ' + AGE[wl] + ')' : '');
   };
